@@ -19,7 +19,8 @@ import {
   User, 
   Layers,
   Sparkles,
-  ShieldCheck
+  ShieldCheck,
+  Database
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -27,9 +28,10 @@ interface AdminSidebarProps {
   activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory';
   setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory') => void;
   onOpenAddModal: () => void;
+  onOpenBackupModal?: () => void;
 }
 
-export function AdminSidebar({ activeTab, setActiveTab, onOpenAddModal }: AdminSidebarProps) {
+export function AdminSidebar({ activeTab, setActiveTab, onOpenAddModal, onOpenBackupModal }: AdminSidebarProps) {
   const dispatch = useAppDispatch();
   const { currentUser, theme } = useAppSelector((state) => state.auth);
   const cholis = useAppSelector((state) => state.cholis.items);
@@ -161,13 +163,13 @@ export function AdminSidebar({ activeTab, setActiveTab, onOpenAddModal }: AdminS
           <span>Catalog New Choli</span>
         </button>
 
-        {/* Export Excel Button */}
+        {/* Excel Backup & Restore Button */}
         <button
-          onClick={handleExport}
+          onClick={onOpenBackupModal || handleExport}
           className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-xs font-semibold bg-[#FAF8F5] dark:bg-[#0A2E28] hover:bg-[#EADFC9]/40 dark:hover:bg-[#133D35] border border-[#EADFC9] dark:border-[#1A3E38] text-[#15803D] dark:text-[#22C55E] transition-all"
         >
-          <FileSpreadsheet className="w-4 h-4" />
-          <span>Export Excel Register</span>
+          <Database className="w-4 h-4" />
+          <span>Excel Backup & Restore</span>
         </button>
       </div>
 

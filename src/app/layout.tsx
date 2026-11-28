@@ -18,7 +18,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'ShreeSakhi | Royal Choli Rental Boutique',
+  title: 'ShreeSakhi Boutique',
   description: 'Luxury Ethnic Outfit Rental, Inventory ROI Tracking, and Booking Management System',
   appleWebApp: {
     capable: true,
@@ -61,7 +61,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen bg-[#FAF8F5] text-[#1C1917] dark:bg-[#041A17] dark:text-[#FAF6EC] antialiased selection:bg-[#DFBD76] selection:text-[#041A17]">
+      <body 
+        suppressHydrationWarning
+        className="min-h-screen bg-[#FAF8F5] text-[#1C1917] dark:bg-[#041A17] dark:text-[#FAF6EC] antialiased selection:bg-[#DFBD76] selection:text-[#041A17]"
+      >
         <ClientProvider>
           {children}
         </ClientProvider>

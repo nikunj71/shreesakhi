@@ -171,7 +171,7 @@ export function CholiQrModal({ choli, isOpen, onClose }: CholiQrModalProps) {
                 <span className="font-serif font-bold text-sm text-[#084C42] dark:text-[#DFBD76]">
                   ₹{choli.rentalPricePerEvent.toLocaleString('en-IN')}
                 </span>
-                <span className="text-[9px] text-[#78716C] block">per 3 days</span>
+                <span className="text-[9px] text-[#78716C] block">per event</span>
               </div>
 
               <div className="text-right pl-2">

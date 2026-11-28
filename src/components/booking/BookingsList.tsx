@@ -79,7 +79,12 @@ export function BookingsList() {
     if (remainingRentToAdd > 0) {
       dispatch(recordRentalEarnings({ choliId: b.choliId, amount: remainingRentToAdd }));
     }
-    toast.success('Payment marked as CLEARED in MongoDB!', {
+    setSelectedInvoiceBooking((prev: Booking | null) => 
+      prev && (prev._id === b._id || prev.bookingNumber === b.bookingNumber) 
+        ? { ...prev, paymentStatus: 'CLEARED' as const, advanceAmount: b.finalTotal } 
+        : prev
+    );
+    toast.success(`Full payment marked as done for order #${b.bookingNumber}!`, {
       description: remainingRentToAdd > 0 
         ? `₹${remainingRentToAdd.toLocaleString('en-IN')} remaining rental fee was deducted from the outfit's capital costing.`
         : 'Order marked as fully paid and cleared.'
@@ -96,7 +101,7 @@ export function BookingsList() {
     }
     const returnDate = status === 'RETURNED' ? new Date().toISOString().split('T')[0] : undefined;
     dispatch(updateBookingStatusApi({ id: bookingId, status, returnDate }));
-    toast.success(`Booking status updated to ${status} in MongoDB`);
+    toast.success(`Booking status updated to ${status}`);
 
     if (status === 'CONFIRMED' && target) {
       sendWhatsAppInvoice(target);
@@ -123,7 +128,7 @@ export function BookingsList() {
 
   const handleDepositChange = (bookingId: string, status: DepositRefundStatus) => {
     dispatch(updateDepositRefundApi({ id: bookingId, status }));
-    toast.info(`Deposit refund status set to ${status} in MongoDB`);
+    toast.info(`Deposit refund status set to ${status}`);
   };
 
   const handleWhatsApp = (booking: Booking) => {
@@ -274,57 +279,49 @@ export function BookingsList() {
                 )}
 
                 {/* Payment Status Pill / Action */}
-                {currentUser?.role === 'ADMIN' ? (
-                  <div>
-                    {b.paymentStatus === 'CLEARED' ? (
-                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Cleared
-                      </span>
-                    ) : b.paymentStatus === 'PARTIAL' ? (
-                      <div className="flex flex-col items-end gap-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                <div>
+                  {b.paymentStatus === 'CLEARED' ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      Full Payment Done
+                    </span>
+                  ) : b.paymentStatus === 'PARTIAL' ? (
+                    <div className="flex flex-col items-start sm:items-end gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                           Adv Paid: ₹{(b.advanceAmount || 0).toLocaleString('en-IN')}
                         </span>
-                        <button
-                          onClick={() => handleClearPayment(b)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-all active:scale-95"
-                          title="Click to clear remaining balance and credit remaining rent"
-                        >
-                          <CreditCard className="w-3.5 h-3.5" />
-                          <span>Clear Due (₹{Math.max(0, b.finalTotal - (b.advanceAmount || 0)).toLocaleString('en-IN')})</span>
-                        </button>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-900">
+                          Due: ₹{Math.max(0, b.finalTotal - (b.advanceAmount || 0)).toLocaleString('en-IN')}
+                        </span>
                       </div>
-                    ) : (
                       <button
+                        type="button"
                         onClick={() => handleClearPayment(b)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-all active:scale-95"
-                        title="Click to mark payment cleared and deduct from choli costing"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95 cursor-pointer"
+                        title="Customer paid remaining balance — click to mark as full payment done"
                       >
-                        <CreditCard className="w-3.5 h-3.5" />
-                        <span>Clear (₹{b.finalTotal.toLocaleString('en-IN')})</span>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Mark as Full Payment Done</span>
                       </button>
-                    )}
-                  </div>
-                ) : (
-                  <div>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                        b.paymentStatus === 'CLEARED'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                          : b.paymentStatus === 'PARTIAL'
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                          : 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
-                      }`}
-                    >
-                      {b.paymentStatus === 'CLEARED'
-                        ? 'Cleared'
-                        : b.paymentStatus === 'PARTIAL'
-                        ? `Adv ₹${(b.advanceAmount || 0).toLocaleString('en-IN')}`
-                        : 'Payment Due'}
-                    </span>
-                  </div>
-                )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-start sm:items-end gap-1.5">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-900">
+                        Due: ₹{b.finalTotal.toLocaleString('en-IN')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleClearPayment(b)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95 cursor-pointer"
+                        title="Customer paid total amount — click to mark as full payment done"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Mark as Full Payment Done</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 {/* Order Status Autocomplete */}
                 <div className="w-full sm:w-56">
@@ -415,6 +412,7 @@ export function BookingsList() {
         booking={selectedInvoiceBooking}
         isOpen={!!selectedInvoiceBooking}
         onClose={() => setSelectedInvoiceBooking(null)}
+        onMarkPaymentCleared={handleClearPayment}
       />
 
       {/* Staff / Admin Update Choli Status Modal */}

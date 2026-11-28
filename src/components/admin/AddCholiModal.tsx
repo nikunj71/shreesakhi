@@ -6,9 +6,10 @@ import { addCholi, createCholiApi, updateCholiApi } from '@/store/choliSlice';
 import { openAuthModal } from '@/store/authSlice';
 import { Choli, CholiCategory, CholiStatus } from '@/types';
 import { APP_CONFIG, CHOLI_CATEGORIES, CHOLI_SIZES } from '@/constants';
-import { X, Sparkles, Plus, Image as ImageIcon, DollarSign, Trash2, Layers, Upload, Loader2, Link as LinkIcon, Edit3, CheckCircle2, Crown, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { X, Sparkles, Plus, Image as ImageIcon, DollarSign, Trash2, Layers, Upload, Loader2, Link as LinkIcon, Edit3, CheckCircle2, Crown, ChevronLeft, ChevronRight, RotateCcw, Crop } from 'lucide-react';
 import InstagramIcon from '@mui/icons-material/Instagram';
 import { BoutiqueAutocomplete } from '@/components/common/BoutiqueAutocomplete';
+import { ImageCropperModal } from './ImageCropperModal';
 import { toast } from 'sonner';
 
 interface AddCholiModalProps {
@@ -55,6 +56,12 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
   const [draggedPhotoIndex, setDraggedPhotoIndex] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Photo Cropping & Resizing State
+  const [isCropModalOpen, setIsCropModalOpen] = useState(false);
+  const [pendingFilesToCrop, setPendingFilesToCrop] = useState<File[]>([]);
+  const [cropTargetUrl, setCropTargetUrl] = useState<string | null>(null);
+  const [cropTargetIndex, setCropTargetIndex] = useState<number | undefined>(undefined);
 
   // Financial Costing (ADMIN ONLY) - Clean initial state
   const [totalCosting, setTotalCosting] = useState<number | ''>('');
@@ -301,7 +308,16 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
     if (!fileList || fileList.length === 0) return;
-    await uploadFiles(Array.from(fileList));
+    const selectedFiles = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (selectedFiles.length === 0) {
+      toast.error('Please select valid image files (JPG, PNG, WEBP).');
+      return;
+    }
+    // Open cropper for new photos
+    setPendingFilesToCrop(selectedFiles);
+    setCropTargetUrl(null);
+    setCropTargetIndex(undefined);
+    setIsCropModalOpen(true);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -323,7 +339,69 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
 
     const droppedFiles = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
     if (droppedFiles.length === 0) return;
-    await uploadFiles(droppedFiles);
+    // Open cropper for dropped photos
+    setPendingFilesToCrop(droppedFiles);
+    setCropTargetUrl(null);
+    setCropTargetIndex(undefined);
+    setIsCropModalOpen(true);
+  };
+
+  // Save cropped photo produced by ImageCropperModal
+  const handleSaveCroppedPhoto = async (croppedFile: File, originalIndex?: number) => {
+    if (originalIndex !== undefined && originalIndex >= 0) {
+      // Re-cropped an existing photo in the showcase
+      setIsUploadingPhoto(true);
+      setUploadProgressText('Uploading re-cropped photo...');
+      try {
+        const singleFormData = new FormData();
+        singleFormData.append('file', croppedFile);
+        const res = await fetch('/api/upload-file', {
+          method: 'POST',
+          body: singleFormData,
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.url) {
+          setPhotoInputs((prev) => {
+            const updated = [...prev];
+            updated[originalIndex] = data.url;
+            return updated;
+          });
+          toast.success('Cropped photo updated successfully!');
+        } else {
+          throw new Error(data.error || 'Failed to upload cropped photo');
+        }
+      } catch (err: any) {
+        // Fallback to local DataURL
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (reader.result) {
+            setPhotoInputs((prev) => {
+              const updated = [...prev];
+              updated[originalIndex] = reader.result as string;
+              return updated;
+            });
+            toast.success('Cropped photo updated!');
+          }
+        };
+        reader.readAsDataURL(croppedFile);
+      } finally {
+        setIsUploadingPhoto(false);
+        setUploadProgressText('');
+      }
+    } else {
+      // Newly added photo cropped
+      await uploadFiles([croppedFile]);
+    }
+  };
+
+  // Re-crop an existing photo from the preview list
+  const handleOpenCropperForExistingPhoto = (idx: number) => {
+    const url = photoInputs[idx];
+    if (!url) return;
+    setCropTargetUrl(url);
+    setCropTargetIndex(idx);
+    setPendingFilesToCrop([]);
+    setIsCropModalOpen(true);
   };
 
   const handleRemovePhoto = (idx: number) => {
@@ -577,19 +655,35 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
                             </button>
                           )}
 
-                          {/* Delete Photo Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleRemovePhoto(idx);
-                            }}
-                            className="p-1 rounded-full bg-red-600/90 hover:bg-red-700 text-white transition-all shadow-md active:scale-90 ml-auto cursor-pointer"
-                            title="Remove Photo"
-                            aria-label="Remove Photo"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          <div className="flex items-center gap-1 ml-auto">
+                            {/* Crop / Re-frame Photo Button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenCropperForExistingPhoto(idx);
+                              }}
+                              className="p-1 rounded-full bg-black/75 hover:bg-[#DFBD76] text-[#DFBD76] hover:text-stone-950 transition-all shadow-md active:scale-90 cursor-pointer"
+                              title="Crop & Resize Photo"
+                              aria-label="Crop Photo"
+                            >
+                              <Crop className="w-3 h-3" />
+                            </button>
+
+                            {/* Delete Photo Button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemovePhoto(idx);
+                              }}
+                              className="p-1 rounded-full bg-red-600/90 hover:bg-red-700 text-white transition-all shadow-md active:scale-90 cursor-pointer"
+                              title="Remove Photo"
+                              aria-label="Remove Photo"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
 
                         {/* Bottom Reordering Nav Strip: [<] [#Position] [>] */}
@@ -1020,6 +1114,24 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
 
         </form>
       </div>
+
+      {/* Interactive Photo Crop & Resize Modal */}
+      <ImageCropperModal
+        isOpen={isCropModalOpen}
+        onClose={() => {
+          setIsCropModalOpen(false);
+          setPendingFilesToCrop([]);
+          setCropTargetUrl(null);
+          setCropTargetIndex(undefined);
+        }}
+        files={pendingFilesToCrop}
+        imageUrl={cropTargetUrl}
+        editingIndex={cropTargetIndex}
+        onCropSave={handleSaveCroppedPhoto}
+        onSkipCrop={(originalFiles) => {
+          uploadFiles(originalFiles);
+        }}
+      />
     </div>
   );
 }

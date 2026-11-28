@@ -1,4 +1,4 @@
-export type CholiCategory = 'Bridal' | 'Sangeet' | 'Navratri' | 'Reception' | 'Partywear';
+export type CholiCategory = 'Bridal' | 'Sangeet' | 'Navratri' | 'Reception' | 'Partywear' | 'Sider';
 
 export type CholiStatus = 'AVAILABLE' | 'RENTED' | 'IN_ALTERATION' | 'AT_DRY_CLEANER' | 'RETIRED';
 

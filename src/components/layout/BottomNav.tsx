@@ -125,7 +125,7 @@ export function BottomNav({ activeTab, setActiveTab, onOpenAddModal }: BottomNav
           </>
         )}
 
-        {/* STAFF BOTTOM NAVIGATION: Symmetrical Layout with Center Add Button */}
+        {/* STAFF BOTTOM NAVIGATION: Showroom, Calendar, Bookings */}
         {isStaff && (
           <>
             {/* Slot 1: Showroom Lookbook */}
@@ -154,20 +154,7 @@ export function BottomNav({ activeTab, setActiveTab, onOpenAddModal }: BottomNav
               <span className="text-[10px] mt-0.5 leading-none">Calendar</span>
             </button>
 
-            {/* Slot 3: DEAD-CENTER FLOATING ACTION BUTTON (Add) */}
-            <div className="flex flex-col items-center justify-center flex-1 -mt-5">
-              <button
-                onClick={onOpenAddModal}
-                className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#084C42] via-[#0D6357] to-[#DFBD76] flex items-center justify-center text-[#FAF6EC] shadow-xl shadow-[#084C42]/50 border-2 border-[#FAF8F5] dark:border-[#072622] active:scale-95 transition-transform hover:scale-105 cursor-pointer"
-                title="Staff: Catalog New Choli"
-                aria-label="Add Choli"
-              >
-                <PlusCircle className="w-6 h-6 text-[#FAF6EC]" />
-              </button>
-              <span className="text-[9px] mt-0.5 font-bold text-[#084C42] dark:text-[#DFBD76]">Add</span>
-            </div>
-
-            {/* Slot 4: Bookings */}
+            {/* Slot 3: Bookings */}
             <button
               onClick={() => setActiveTab('bookings')}
               className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-all relative ${

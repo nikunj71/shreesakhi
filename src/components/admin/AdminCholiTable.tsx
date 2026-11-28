@@ -40,7 +40,8 @@ import {
   Shirt,
   Scissors,
   Waves,
-  Archive
+  Archive,
+  FileSpreadsheet
 } from 'lucide-react';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import dayjs, { Dayjs } from 'dayjs';
@@ -55,6 +56,7 @@ import { AddCholiModal } from '@/components/admin/AddCholiModal';
 interface AdminCholiTableProps {
   onCheckCalendar?: (choliId: string) => void;
   onOpenAddModal?: () => void;
+  onOpenBackupModal?: () => void;
   onSwitchToShowroom?: () => void;
   onEditCholi?: (choli: Choli) => void;
 }
@@ -66,6 +68,7 @@ const CATEGORIES: (CholiCategory | 'All')[] = [
   'Navratri',
   'Reception',
   'Partywear',
+  'Sider',
 ];
 
 interface PaginationBarProps {
@@ -219,7 +222,7 @@ function PaginationBar({
   );
 }
 
-export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onSwitchToShowroom, onEditCholi }: AdminCholiTableProps) {
+export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupModal, onSwitchToShowroom, onEditCholi }: AdminCholiTableProps) {
   const dispatch = useAppDispatch();
   const cholis = useAppSelector((state) => state.cholis.items);
   const cholisLoading = useAppSelector((state) => state.cholis.loading);
@@ -404,15 +407,28 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onSwitchToSho
           </p>
         </div>
 
-        {onOpenAddModal && (
-          <button
-            onClick={onOpenAddModal}
-            className="py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold bg-[#084C42] hover:bg-[#0D6357] text-[#FAF6EC] border border-[#DFBD76]/50 shadow-md flex items-center justify-center gap-2 transition-all w-full sm:w-auto flex-shrink-0"
-          >
-            <PlusCircle className="w-4 h-4 text-[#DFBD76]" />
-            <span>Catalog New Choli</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
+          {onOpenBackupModal && (
+            <button
+              type="button"
+              onClick={onOpenBackupModal}
+              className="py-2.5 px-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-white dark:bg-[#072622] hover:bg-[#FAF8F5] dark:hover:bg-[#0A2E28] text-[#15803D] dark:text-[#22C55E] border border-[#EADFC9] dark:border-[#1A3E38] shadow-sm flex items-center justify-center gap-2 transition-all flex-1 sm:flex-initial cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Excel Backup & Restore</span>
+            </button>
+          )}
+
+          {onOpenAddModal && (
+            <button
+              onClick={onOpenAddModal}
+              className="py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold bg-[#084C42] hover:bg-[#0D6357] text-[#FAF6EC] border border-[#DFBD76]/50 shadow-md flex items-center justify-center gap-2 transition-all flex-1 sm:flex-initial flex-shrink-0 cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4 text-[#DFBD76]" />
+              <span>Catalog New Choli</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* KPI Cards Row */}
@@ -758,7 +774,7 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onSwitchToSho
                           <div className="font-bold text-[#084C42] dark:text-[#DFBD76] text-sm">
                             ₹{(c.rentalPricePerEvent ?? 0).toLocaleString('en-IN')}
                           </div>
-                          <span className="text-[10px] text-[#78716C] block">per 3 days rent</span>
+                          <span className="text-[10px] text-[#78716C] block">per event rent</span>
                           {(c.dryCleaningFee ?? 0) > 0 && (
                             <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400 block mt-0.5">
                               + ₹{(c.dryCleaningFee ?? 0).toLocaleString('en-IN')} dry clean
@@ -1153,7 +1169,7 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onSwitchToSho
                           <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/70 dark:border-[#1A3E38] text-center">
                             <div>
                               <span className="text-[9px] uppercase tracking-wider text-[#78716C] dark:text-[#9CA3AF] block font-bold">
-                                3-Day Rent
+                                Rent Price
                               </span>
                               <span className="font-serif font-bold text-xs sm:text-sm text-[#084C42] dark:text-[#DFBD76]">
                                 ₹{(c.rentalPricePerEvent ?? 0).toLocaleString('en-IN')}
@@ -1394,7 +1410,7 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onSwitchToSho
         onConfirm={() => {
           if (choliToDelete) {
             dispatch(deleteCholiApi(choliToDelete._id));
-            toast.success(`"${choliToDelete.name}" removed from MongoDB inventory.`);
+            toast.success(`"${choliToDelete.name}" removed from inventory.`);
             setCholiToDelete(null);
           }
         }}

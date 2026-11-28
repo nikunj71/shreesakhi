@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { store } from '@/store';
 import { Toaster } from 'sonner';
@@ -9,6 +9,7 @@ import { setCholis, fetchCholis } from '@/store/choliSlice';
 import { setBookings, fetchBookings } from '@/store/bookingSlice';
 import { setTheme, setUsers, setCurrentUser, fetchUsersApi } from '@/store/authSlice';
 import { getStoredCholis, getStoredBookings, getStoredUsers, getStoredCurrentUser } from '@/lib/storage';
+import { BoutiquePageLoader } from '@/components/common/BoutiqueLoader';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import { MuiThemeProvider } from './MuiThemeProvider';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -16,6 +17,7 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 
 function Initializer({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
+  const [showLogoLoader, setShowLogoLoader] = useState(true);
 
   useEffect(() => {
     // 1. Purge legacy dummy data from localStorage
@@ -52,9 +54,25 @@ function Initializer({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.remove('dark');
       localStorage.setItem('shreesakhi_theme', 'light');
     }
+
+    // Always show the royal logo loader for 2 seconds on page load
+    const timer = setTimeout(() => {
+      setShowLogoLoader(false);
+    }, 2000);
+
+    return () => clearTimeout(timer);
   }, [dispatch]);
 
-  return <>{children}</>;
+  return (
+    <>
+      {showLogoLoader && (
+        <BoutiquePageLoader message="Opening Shree Sakhi Choli Vault..." />
+      )}
+      <div className={showLogoLoader ? 'invisible h-0 overflow-hidden' : ''}>
+        {children}
+      </div>
+    </>
+  );
 }
 
 export function ClientProvider({ children }: { children: React.ReactNode }) {

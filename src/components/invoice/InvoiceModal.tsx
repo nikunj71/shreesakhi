@@ -11,7 +11,8 @@ import {
   ShieldCheck, 
   Calendar, 
   CreditCard,
-  Scissors
+  Scissors,
+  CheckCircle2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { sendWhatsAppInvoice } from '@/lib/whatsapp';
@@ -22,9 +23,10 @@ interface InvoiceModalProps {
   choli?: Choli;
   isOpen: boolean;
   onClose: () => void;
+  onMarkPaymentCleared?: (booking: Booking) => void;
 }
 
-export function InvoiceModal({ booking, choli, isOpen, onClose }: InvoiceModalProps) {
+export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCleared }: InvoiceModalProps) {
   const invoiceRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -374,6 +376,17 @@ export function InvoiceModal({ booking, choli, isOpen, onClose }: InvoiceModalPr
             Press <kbd className="px-1.5 py-0.5 rounded bg-stone-200 dark:bg-stone-800 text-[10px] font-mono">ESC</kbd> or click outside to dismiss
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            {booking.paymentStatus !== 'CLEARED' && onMarkPaymentCleared && (
+              <button
+                type="button"
+                onClick={() => onMarkPaymentCleared(booking)}
+                className="flex-1 sm:flex-initial py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
+                title="Customer paid remaining balance — click to mark as full payment done"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Mark as Full Payment Done</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

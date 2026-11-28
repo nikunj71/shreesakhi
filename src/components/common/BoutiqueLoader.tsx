@@ -27,18 +27,8 @@ export function BoutiquePageLoader({ message = 'Opening Shree Sakhi Choli Vault.
         <div className="absolute -inset-1.5 rounded-3xl border border-[#DFBD76]/40 animate-ping opacity-25 pointer-events-none" />
       </div>
 
-      {/* Boutique Branding */}
-      <div className="text-center space-y-1">
-        <h1 className="font-serif text-2xl sm:text-3xl font-extrabold tracking-widest text-[#084C42] dark:text-[#DFBD76]">
-          SHREE SAKHI
-        </h1>
-        <p className="text-[11px] sm:text-xs uppercase tracking-[0.3em] text-[#78716C] dark:text-[#DFBD76]/70 font-medium">
-          Royal Choli Rental Atelier
-        </p>
-      </div>
-
       {/* Dual Ring Gold Spinner */}
-      <div className="relative w-12 h-12 mt-8 mb-4">
+      <div className="relative w-12 h-12 mt-2 mb-4">
         <div className="absolute inset-0 rounded-full border-2 border-[#DFBD76]/20" />
         <div className="absolute inset-0 rounded-full border-2 border-t-[#DFBD76] border-r-[#DFBD76]/40 border-b-transparent border-l-transparent animate-spin" />
       </div>
@@ -48,10 +38,13 @@ export function BoutiquePageLoader({ message = 'Opening Shree Sakhi Choli Vault.
         {message}
       </p>
 
-      {/* Subtle bottom tag */}
-      <span className="mt-8 text-[10px] tracking-wider text-[#A8A29E] dark:text-[#5C7D76]">
-        HAUTE COUTURE • RENTAL MANAGEMENT SYSTEM
-      </span>
+      {/* 2-Second Luxury Progress Indicator */}
+      <div className="w-48 sm:w-60 h-1 bg-[#DFBD76]/20 rounded-full mt-4 overflow-hidden">
+        <div 
+          className="h-full bg-gradient-to-r from-[#084C42] via-[#DFBD76] to-[#084C42] rounded-full"
+          style={{ animation: 'luxuryProgress 2s ease-in-out forwards' }}
+        />
+      </div>
     </div>
   );
 }

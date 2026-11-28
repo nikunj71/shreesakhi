@@ -7,7 +7,7 @@ interface OutfitPhotoCarouselProps {
   images: string[];
   title: string;
   sku: string;
-  onOpenLightbox: (imgUrl: string) => void;
+  onOpenLightbox: (imgUrl: string, index?: number) => void;
   aspectRatio?: string;
 }
 
@@ -95,10 +95,10 @@ export function OutfitPhotoCarousel({
     isHorizontalSwipe.current = false;
   };
 
-  const handleImageClick = (img: string) => {
+  const handleImageClick = (img: string, idx: number) => {
     // Only open lightbox if user tapped without swiping
     if (Math.abs(dragOffset) < 10) {
-      onOpenLightbox(img);
+      onOpenLightbox(img, idx);
     }
   };
 
@@ -117,14 +117,15 @@ export function OutfitPhotoCarousel({
           transform: isDragging && dragOffset !== 0
             ? `translateX(calc(-${currentIndex * 100}% + ${dragOffset}px))`
             : `translateX(-${currentIndex * 100}%)`,
-          transition: isDragging ? 'none' : 'transform 320ms cubic-bezier(0.2, 0.9, 0.3, 1)',
+          transition: isDragging ? 'none' : 'transform 380ms cubic-bezier(0.25, 1, 0.5, 1)',
+          willChange: 'transform',
         }}
       >
         {safeImages.map((img, idx) => (
           <div
             key={idx}
             className="relative w-full h-full flex-shrink-0 cursor-pointer overflow-hidden bg-stone-100 dark:bg-[#041A17]"
-            onClick={() => handleImageClick(img)}
+            onClick={() => handleImageClick(img, idx)}
           >
             {/* Elegant Luxury Shimmer Placeholder while high-res Cloudinary image downloads */}
             {!loadedImages[idx] && (
@@ -212,7 +213,7 @@ export function OutfitPhotoCarousel({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          onOpenLightbox(safeImages[currentIndex]);
+          onOpenLightbox(safeImages[currentIndex], currentIndex);
         }}
         className="absolute top-3 left-3 p-1.5 rounded-full bg-black/50 hover:bg-black text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all z-20"
         title="Full Screen View"

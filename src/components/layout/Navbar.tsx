@@ -21,7 +21,6 @@ import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import {
-  Sparkles,
   Moon,
   Sun,
   ShieldCheck,
@@ -42,9 +41,10 @@ interface NavbarProps {
   activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory';
   setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory') => void;
   onOpenAddModal: () => void;
+  onOpenBackupModal?: () => void;
 }
 
-export function Navbar({ activeTab, setActiveTab, onOpenAddModal }: NavbarProps) {
+export function Navbar({ activeTab, setActiveTab, onOpenAddModal, onOpenBackupModal }: NavbarProps) {
   const dispatch = useAppDispatch();
   const { currentUser, theme } = useAppSelector((state) => state.auth);
   const cholis = useAppSelector((state) => state.cholis.items);
@@ -117,39 +117,6 @@ export function Navbar({ activeTab, setActiveTab, onOpenAddModal }: NavbarProps)
                   objectFit: 'contain',
                 }}
               />
-            </Box>
-            <Box sx={{ display: { xs: 'none', lg: 'block' }, borderLeft: isDark ? '1px solid rgba(223, 189, 118, 0.25)' : '1px solid rgba(8, 76, 66, 0.2)', pl: 1.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    fontFamily: "var(--font-syne), 'Syne', sans-serif",
-                    letterSpacing: '0.14em',
-                    textTransform: 'uppercase',
-                    fontSize: '0.7rem',
-                    fontWeight: 800,
-                    color: isDark ? '#DFBD76' : '#084C42',
-                    lineHeight: 1.1,
-                  }}
-                >
-                  Shree Sakhi
-                </Typography>
-                <Sparkles style={{ width: 12, height: 12, color: '#DFBD76' }} />
-              </Box>
-              <Typography
-                variant="caption"
-                sx={{
-                  display: 'block',
-                  letterSpacing: '0.04em',
-                  fontSize: '0.625rem',
-                  fontWeight: 600,
-                  color: isDark ? '#9BB5AF' : '#78716C',
-                  lineHeight: 1.2,
-                  mt: 0.2,
-                }}
-              >
-                Bridal & Choli Rentals
-              </Typography>
             </Box>
           </Box>
 
@@ -245,11 +212,11 @@ export function Navbar({ activeTab, setActiveTab, onOpenAddModal }: NavbarProps)
           {/* Action Tools & User Authentication Section */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 1.5 } }}>
 
-            {/* Excel Download (Only visible when logged in as Admin) */}
+            {/* Excel Download & Restore (Only visible when logged in as Admin) */}
             {currentUser?.role === 'ADMIN' && (
-              <Tooltip title="Download Boutique Excel Register">
+              <Tooltip title="Excel Data Center: Download Backups & Restore Database">
                 <IconButton
-                  onClick={handleExportExcel}
+                  onClick={onOpenBackupModal || handleExportExcel}
                   sx={{
                     border: isDark ? '1px solid #1A3E38' : '1px solid #EADFC9',
                     bgcolor: isDark ? '#0A2E28' : '#FFFFFF',
@@ -263,8 +230,8 @@ export function Navbar({ activeTab, setActiveTab, onOpenAddModal }: NavbarProps)
               </Tooltip>
             )}
 
-            {/* Quick Add Choli Button for Admin & Staff in Desktop Navbar */}
-            {(currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF') && (
+            {/* Quick Add Choli Button for Admin in Desktop Navbar */}
+            {currentUser?.role === 'ADMIN' && (
               <Button
                 variant="outlined"
                 onClick={onOpenAddModal}

@@ -29,6 +29,7 @@ interface DateCheckModalProps {
 export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) {
   const dispatch = useAppDispatch();
   const bookings = useAppSelector((state) => state.bookings.items);
+  const { currentUser } = useAppSelector((state) => state.auth);
 
   // Default to today + 5 days
   const defaultDate = new Date();
@@ -181,13 +182,15 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
               <p className="text-xs text-emerald-800 dark:text-emerald-400 leading-relaxed">
                 This choli is 100% free and ready for reservation for your event. No overlapping bookings exist on this date.
               </p>
-              <button
-                onClick={handleBookNow}
-                className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-[#15803D] to-[#22C55E] text-white font-bold shadow-md hover:opacity-95 transition-all flex items-center justify-center gap-2 text-xs"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Book this Choli for {formattedDate}</span>
-              </button>
+              {currentUser && (
+                <button
+                  onClick={handleBookNow}
+                  className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-[#15803D] to-[#22C55E] text-white font-bold shadow-md hover:opacity-95 transition-all flex items-center justify-center gap-2 text-xs"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Book this Choli for {formattedDate}</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 border-2 border-red-500/40 text-red-900 dark:text-red-300 space-y-2">

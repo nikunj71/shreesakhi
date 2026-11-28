@@ -16,16 +16,18 @@ import { BookingsList } from '@/components/booking/BookingsList';
 import { AnalyticsDashboard } from '@/components/admin/AnalyticsDashboard';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { AddCholiModal } from '@/components/admin/AddCholiModal';
+import { ExcelBackupModal } from '@/components/admin/ExcelBackupModal';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { BoutiquePageLoader } from '@/components/common/BoutiqueLoader';
-import { Heart, Sun, Moon, LogOut, User as UserIcon, ChevronDown, ShieldCheck } from 'lucide-react';
+import { Sun, Moon, LogOut, User as UserIcon, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function Home() {
   const dispatch = useAppDispatch();
   const [activeTab, setActiveTab] = useState<'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory'>('showroom');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [calendarTargetCholi, setCalendarTargetCholi] = useState<string | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
@@ -83,6 +85,7 @@ export default function Home() {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           onOpenAddModal={() => setIsAddModalOpen(true)}
+          onOpenBackupModal={() => setIsBackupModalOpen(true)}
         />
 
         {/* Main Content Area */}
@@ -193,11 +196,12 @@ export default function Home() {
           </header>
 
           {/* Main Content Viewport with mobile bottom bar padding */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 md:pb-8">
+          <main className="flex-1 max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 lg:py-2.5 pb-24 md:pb-6">
             {activeTab === 'inventory' && (
               <AdminCholiTable 
                 onCheckCalendar={handleCheckCalendar}
                 onOpenAddModal={() => setIsAddModalOpen(true)}
+                onOpenBackupModal={() => setIsBackupModalOpen(true)}
                 onSwitchToShowroom={() => setActiveTab('showroom')}
               />
             )}
@@ -225,7 +229,7 @@ export default function Home() {
 
           {/* Luxury Admin Footer (Desktop only) */}
           <footer className="hidden md:block border-t border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5]/80 dark:bg-[#072622]/80 py-4 transition-colors">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs text-[#78716C] dark:text-[#9BB5AF]">
+            <div className="max-w-7xl 2xl:max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs text-[#78716C] dark:text-[#9BB5AF]">
               <span className="font-serif font-bold text-xs text-[#084C42] dark:text-[#DFBD76]">
                 श्री SAKHI BOUTIQUE • Admin Control Center
               </span>
@@ -246,6 +250,10 @@ export default function Home() {
         <AddCholiModal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
+        />
+        <ExcelBackupModal
+          isOpen={isBackupModalOpen}
+          onClose={() => setIsBackupModalOpen(false)}
         />
         <AuthModal />
         <ConfirmationModal
@@ -275,17 +283,18 @@ export default function Home() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onOpenAddModal={() => setIsAddModalOpen(true)}
+        onOpenBackupModal={() => setIsBackupModalOpen(true)}
       />
 
       {/* Mobile Header: strictly for mobile view (md:hidden) */}
       <MobileHeader />
 
       {/* Main Content Viewport with mobile bottom bar padding */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 md:pb-8">
+      <main className="flex-1 max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 lg:py-2.5 pb-24 md:pb-6">
         {!currentUser || activeTab === 'showroom' ? (
           <ShowroomGallery 
             onCheckCalendar={handleCheckCalendar} 
-            onOpenAddModal={() => setIsAddModalOpen(true)} 
+            onOpenAddModal={isAdmin ? () => setIsAddModalOpen(true) : undefined} 
           />
         ) : activeTab === 'calendar' ? (
           <BookingCalendar initialCholiFilter={calendarTargetCholi} />
@@ -296,7 +305,7 @@ export default function Home() {
         ) : (
           <ShowroomGallery 
             onCheckCalendar={handleCheckCalendar} 
-            onOpenAddModal={() => setIsAddModalOpen(true)} 
+            onOpenAddModal={isAdmin ? () => setIsAddModalOpen(true) : undefined} 
           />
         )}
       </main>
@@ -314,24 +323,11 @@ export default function Home() {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
       />
+      <ExcelBackupModal
+        isOpen={isBackupModalOpen}
+        onClose={() => setIsBackupModalOpen(false)}
+      />
       <AuthModal />
-
-      {/* Luxury Boutique Footer (Desktop only) */}
-      <footer className="hidden md:block border-t border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5]/80 dark:bg-[#041A17]/80 py-6 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#78716C] dark:text-[#9CA3AF] gap-3">
-          <div className="flex items-center gap-2">
-            <span className="font-serif font-bold text-sm text-[#084C42] dark:text-[#DFBD76]">
-              श्री SAKHI BOUTIQUE
-            </span>
-            <span>— Royal Ethnic Fashion & Choli Rental Atelier</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span>Crafted with</span>
-            <Heart className="w-3.5 h-3.5 text-[#084C42] fill-[#084C42] dark:text-[#DFBD76] dark:fill-[#DFBD76]" />
-            <span>for Luxury Boutique Excellence</span>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

@@ -85,7 +85,7 @@ export function AuthModal() {
       ).unwrap();
 
       toast.success(`Staff Member "${user.name}" registered successfully!`, {
-        description: `Employee Code: ${user.employeeCode}. Saved to MongoDB.`
+        description: `Employee Code: ${user.employeeCode}. Registered successfully.`
       });
       setRegName('');
       setRegEmail('');
@@ -222,7 +222,7 @@ export function AuthModal() {
                 endIcon={loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight style={{ width: 16, height: 16 }} />}
                 sx={{ py: 1.3, mt: 1, borderRadius: 9999, fontWeight: 700, fontSize: '0.8125rem' }}
               >
-                {loading ? 'Signing In to MongoDB...' : 'Sign In to Boutique OS'}
+                {loading ? 'Signing In...' : 'Sign In to Boutique OS'}
               </Button>
             </form>
           ) : (
@@ -319,7 +319,7 @@ export function AuthModal() {
                 endIcon={loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles style={{ width: 16, height: 16 }} />}
                 sx={{ py: 1.3, mt: 1, borderRadius: 9999, fontWeight: 700, fontSize: '0.8125rem' }}
               >
-                {loading ? 'Saving to MongoDB...' : 'Register Staff Member'}
+                {loading ? 'Saving...' : 'Register Staff Member'}
               </Button>
             </form>
           )}

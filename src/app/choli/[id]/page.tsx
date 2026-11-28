@@ -11,9 +11,11 @@ import { getStoredCholis } from '@/lib/storage';
 import { CholiQrModal } from '@/components/choli/CholiQrModal';
 import { UpdateStatusModal } from '@/components/choli/UpdateStatusModal';
 import { AddCholiModal } from '@/components/admin/AddCholiModal';
+import { ImageCropperModal } from '@/components/admin/ImageCropperModal';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { CholiDetailSkeleton } from '@/components/common/BoutiqueLoader';
+import { shareCholiLink } from '@/lib/share';
 import { 
   ArrowLeft, 
   Calendar as CalendarIcon, 
@@ -42,7 +44,8 @@ import {
   Waves,
   Archive,
   ShoppingBag,
-  Edit3
+  Edit3,
+  Crop
 } from 'lucide-react';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
@@ -136,9 +139,55 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isPhotoCropModalOpen, setIsPhotoCropModalOpen] = useState(false);
   const [checkEventDate, setCheckEventDate] = useState<string>('');
   
-  // Mobile Touch Swipe Handlers for Detail Page Featured Image
+  // Save re-cropped photo directly from details page
+  const handleSaveDetailCrop = async (croppedFile: File) => {
+    if (!choli) return;
+    try {
+      toast.info('Uploading re-cropped photo to Cloudinary...');
+      const formData = new FormData();
+      formData.append('file', croppedFile);
+
+      const uploadRes = await fetch('/api/upload-file', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok || !uploadData.success || !uploadData.url) {
+        throw new Error(uploadData.error || 'Failed to upload cropped photo');
+      }
+
+      const newUrl = uploadData.url;
+      const updatedImages = [...safeImages];
+      updatedImages[selectedImageIdx] = newUrl;
+
+      // Update in MongoDB via API
+      const patchRes = await fetch(`/api/cholis/${encodeURIComponent(choli._id || choli.sku)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ images: updatedImages }),
+      });
+
+      const patchData = await patchRes.json();
+      if (!patchRes.ok || !patchData.success) {
+        throw new Error(patchData.error || 'Failed to save updated choli');
+      }
+
+      // Update local state and Redux
+      if (remoteCholi) {
+        setRemoteCholi({ ...remoteCholi, images: updatedImages });
+      }
+      dispatch(fetchCholis(currentUser?.role || 'GUEST'));
+
+      toast.success('Choli photo cropped and updated for Laptop & Mobile views!');
+      setIsPhotoCropModalOpen(false);
+    } catch (err: any) {
+      toast.error(err.message || 'Error updating photo');
+    }
+  };
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [touchStartY, setTouchStartY] = useState<number | null>(null);
 
@@ -433,6 +482,21 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
                   </p>
                 </div>
 
+                {/* Crop & Resize Photo Button for Admin/Staff */}
+                {isStaffOrAdmin && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsPhotoCropModalOpen(true);
+                    }}
+                    className="absolute bottom-4 right-16 p-2.5 rounded-full bg-black/60 hover:bg-[#DFBD76] text-[#DFBD76] hover:text-stone-950 backdrop-blur-md border border-[#DFBD76]/40 transition-all active:scale-95 shadow-lg cursor-pointer"
+                    title="Crop & Resize Photo (Laptop & Mobile)"
+                  >
+                    <Crop className="w-4 h-4" />
+                  </button>
+                )}
+
                 {/* Fullscreen Zoom Lightbox Button */}
                 <button
                   onClick={() => setLightboxImageIdx(selectedImageIdx)}
@@ -515,12 +579,14 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
                   >
                     <InstagramIcon sx={{ fontSize: 16 }} />
                   </a>
+                  {/* Share option (Available for all visitors: App Share on Mobile / Link Download on Laptop) */}
                   <button
-                    onClick={handleShare}
+                    onClick={() => shareCholiLink(choli)}
                     className="p-1.5 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] hover:bg-[#FAF8F5] dark:hover:bg-[#041A17] text-stone-500 hover:text-[#084C42] dark:hover:text-[#DFBD76] transition-colors"
-                    title="Share outfit link"
+                    title="Share Outfit (Share in Apps / Download Link)"
+                    aria-label="Share Outfit"
                   >
-                    <Share2 className="w-4 h-4" />
+                    <Share2 className="w-4 h-4 text-[#15803D]" />
                   </button>
                 </div>
               </div>
@@ -657,33 +723,36 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
                   💎 Rental Tariff & Terms
                 </span>
                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                  Standard 3-Day Event Window
+                  Event Rental Window
                 </span>
               </div>
 
               {/* Rates Breakdown */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#072622] border border-[#EADFC9] dark:border-[#1A3E38]">
-                  <span className="text-[10px] text-[#78716C] dark:text-[#9BB5AF] block uppercase font-semibold">
-                    Rental Price
+              <div className={`grid ${currentUser ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
+                <div className={`p-4 rounded-2xl bg-white dark:bg-[#072622] border border-[#EADFC9] dark:border-[#1A3E38] ${!currentUser ? 'text-center' : ''}`}>
+                  <span className="text-[10px] text-[#78716C] dark:text-[#9BB5AF] block uppercase font-bold tracking-wider mb-1">
+                    Rent per Event
                   </span>
-                  <div className="font-serif font-bold text-2xl text-[#084C42] dark:text-[#DFBD76]">
+                  <div className="font-serif font-bold text-2xl sm:text-3xl text-[#084C42] dark:text-[#DFBD76]">
                     ₹{(choli.rentalPricePerEvent ?? 0).toLocaleString('en-IN')}
                   </div>
-                  <span className="text-[10px] text-[#78716C] dark:text-[#9BB5AF] block">Full 3 days access</span>
+                  <span className="text-[11px] text-[#78716C] dark:text-[#9BB5AF] block mt-1">Full event access</span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#072622] border border-[#EADFC9] dark:border-[#1A3E38]">
-                  <span className="text-[10px] text-[#78716C] dark:text-[#9BB5AF] block uppercase font-semibold">
-                    Security Deposit
-                  </span>
-                  <div className="font-serif font-bold text-2xl text-[#1C1917] dark:text-[#FAF6EC]">
-                    ₹{(choli.securityDeposit ?? 0).toLocaleString('en-IN')}
+                {/* Refundable Security Deposit (Strictly logged-in users only) */}
+                {currentUser && (
+                  <div className="p-3.5 rounded-2xl bg-white dark:bg-[#072622] border border-[#EADFC9] dark:border-[#1A3E38]">
+                    <span className="text-[10px] text-[#78716C] dark:text-[#9BB5AF] block uppercase font-semibold">
+                      Security Deposit
+                    </span>
+                    <div className="font-serif font-bold text-2xl text-[#1C1917] dark:text-[#FAF6EC]">
+                      ₹{(choli.securityDeposit ?? 0).toLocaleString('en-IN')}
+                    </div>
+                    <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold block">
+                      100% Refundable
+                    </span>
                   </div>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold block">
-                    100% Refundable
-                  </span>
-                </div>
+                )}
               </div>
 
               {(choli.dryCleaningFee ?? 0) > 0 && (
@@ -693,167 +762,171 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
                 </div>
               )}
 
-              {/* Instant Real-Time Date Availability Checker (MUI DatePicker) */}
-              <div className="pt-2 space-y-2 border-t border-[#EADFC9]/60 dark:border-[#1A3E38]">
-                <label className="font-bold text-xs text-[#1C1917] dark:text-[#FAF6EC] flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <CalendarIcon className="w-3.5 h-3.5 text-[#DFBD76]" />
-                    <span>Check Date Availability:</span>
-                  </span>
-                  {checkEventDate && (
-                    <button
-                      onClick={() => setCheckEventDate('')}
-                      className="text-[10px] text-[#78716C] underline hover:text-[#084C42] dark:hover:text-[#DFBD76]"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </label>
+              {/* Instant Real-Time Date Availability Checker (MUI DatePicker) - Strictly logged-in users only */}
+              {currentUser && (
+                <div className="pt-2 space-y-2 border-t border-[#EADFC9]/60 dark:border-[#1A3E38]">
+                  <label className="font-bold text-xs text-[#1C1917] dark:text-[#FAF6EC] flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <CalendarIcon className="w-3.5 h-3.5 text-[#DFBD76]" />
+                      <span>Check Date Availability:</span>
+                    </span>
+                    {checkEventDate && (
+                      <button
+                        onClick={() => setCheckEventDate('')}
+                        className="text-[10px] text-[#78716C] underline hover:text-[#084C42] dark:hover:text-[#DFBD76]"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </label>
 
-                <div className="rounded-2xl bg-white dark:bg-[#0A2E28] border border-[#DFBD76] p-1.5 shadow-sm">
-                  <DatePicker
-                    value={checkEventDate ? dayjs(checkEventDate) : null}
-                    onChange={(newValue: Dayjs | null) => {
-                      setCheckEventDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
-                    }}
-                    slotProps={{
-                      textField: {
-                        fullWidth: true,
-                        size: 'small',
-                        variant: 'standard',
-                        slotProps: {
-                          input: { disableUnderline: true },
-                          htmlInput: { placeholder: 'Select Event Date' },
-                        },
-                        sx: {
-                          px: 1,
-                          '& .MuiInputBase-input': {
-                            fontSize: '0.8125rem',
-                            fontWeight: 700,
-                            color: isDark ? '#DFBD76' : '#084C42',
+                  <div className="rounded-2xl bg-white dark:bg-[#0A2E28] border border-[#DFBD76] p-1.5 shadow-sm">
+                    <DatePicker
+                      value={checkEventDate ? dayjs(checkEventDate) : null}
+                      onChange={(newValue: Dayjs | null) => {
+                        setCheckEventDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          size: 'small',
+                          variant: 'standard',
+                          slotProps: {
+                            input: { disableUnderline: true },
+                            htmlInput: { placeholder: 'Select Event Date' },
+                          },
+                          sx: {
+                            px: 1,
+                            '& .MuiInputBase-input': {
+                              fontSize: '0.8125rem',
+                              fontWeight: 700,
+                              color: isDark ? '#DFBD76' : '#084C42',
+                            },
                           },
                         },
-                      },
-                      popper: {
-                        sx: { zIndex: 9999 },
-                      },
-                    }}
-                  />
-                </div>
-
-                {checkEventDate && (
-                  <div>
-                    {choli.status === 'AT_DRY_CLEANER' ? (
-                      <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 text-xs flex items-center gap-2 font-semibold">
-                        <Waves className="w-4 h-4 text-sky-600 flex-shrink-0" />
-                        <span>This choli is currently at the dry cleaner and cannot be booked.</span>
-                      </div>
-                    ) : choli.status === 'IN_ALTERATION' ? (
-                      <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2 font-semibold">
-                        <Scissors className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                        <span>This choli is under alteration with the master tailor and cannot be booked.</span>
-                      </div>
-                    ) : choli.status === 'RETIRED' ? (
-                      <div className="p-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs flex items-center gap-2 font-semibold">
-                        <Archive className="w-4 h-4 text-stone-500 flex-shrink-0" />
-                        <span>This choli is archived and unavailable for bookings.</span>
-                      </div>
-                    ) : !conflictingBooking ? (
-                      <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-semibold">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                        <span>100% Available on {new Date(checkEventDate).toDateString()}! Ready to reserve.</span>
-                      </div>
-                    ) : (
-                      <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-800 text-red-800 dark:text-red-300 text-xs flex items-center gap-2 font-semibold">
-                        <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
-                        <span>Already booked on {new Date(checkEventDate).toDateString()}. Please pick another date!</span>
-                      </div>
-                    )}
+                        popper: {
+                          sx: { zIndex: 9999 },
+                        },
+                      }}
+                    />
                   </div>
-                )}
-              </div>
+
+                  {checkEventDate && (
+                    <div>
+                      {choli.status === 'AT_DRY_CLEANER' ? (
+                        <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 text-xs flex items-center gap-2 font-semibold">
+                          <Waves className="w-4 h-4 text-sky-600 flex-shrink-0" />
+                          <span>This choli is currently at the dry cleaner and cannot be booked.</span>
+                        </div>
+                      ) : choli.status === 'IN_ALTERATION' ? (
+                        <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2 font-semibold">
+                          <Scissors className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                          <span>This choli is under alteration with the master tailor and cannot be booked.</span>
+                        </div>
+                      ) : choli.status === 'RETIRED' ? (
+                        <div className="p-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs flex items-center gap-2 font-semibold">
+                          <Archive className="w-4 h-4 text-stone-500 flex-shrink-0" />
+                          <span>This choli is archived and unavailable for bookings.</span>
+                        </div>
+                      ) : !conflictingBooking ? (
+                        <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-semibold">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                          <span>100% Available on {new Date(checkEventDate).toDateString()}! Ready to reserve.</span>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-800 text-red-800 dark:text-red-300 text-xs flex items-center gap-2 font-semibold">
+                          <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                          <span>Already booked on {new Date(checkEventDate).toDateString()}. Please pick another date!</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Action Buttons Section with Clear Hierarchy & Section Spacing */}
               <div className="pt-3 border-t border-[#EADFC9]/70 dark:border-[#1A3E38] space-y-4">
-                {/* 1. Customer Primary Booking Action */}
-                <div>
-                  {choli.status === 'AT_DRY_CLEANER' ? (
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      onClick={() => isStaffOrAdmin ? setIsStatusModalOpen(true) : undefined}
-                      sx={{
-                        borderRadius: '16px',
-                        py: 1.5,
-                        fontSize: '0.875rem',
-                        fontWeight: 800,
-                        letterSpacing: '0.01em',
-                        backgroundColor: '#e0f2fe !important',
-                        color: '#0369a1 !important',
-                        border: '1px solid #7dd3fc',
-                        cursor: isStaffOrAdmin ? 'pointer' : 'not-allowed',
-                      }}
-                    >
-                      🧺 At Dry Cleaner {isStaffOrAdmin ? '— Click to Update' : '— Cannot Be Booked'}
-                    </Button>
-                  ) : choli.status === 'IN_ALTERATION' ? (
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      onClick={() => isStaffOrAdmin ? setIsStatusModalOpen(true) : undefined}
-                      sx={{
-                        borderRadius: '16px',
-                        py: 1.5,
-                        fontSize: '0.875rem',
-                        fontWeight: 800,
-                        letterSpacing: '0.01em',
-                        backgroundColor: '#fef3c7 !important',
-                        color: '#92400e !important',
-                        border: '1px solid #fcd34d',
-                        cursor: isStaffOrAdmin ? 'pointer' : 'not-allowed',
-                      }}
-                    >
-                      🪡 Under Alteration {isStaffOrAdmin ? '— Click to Update' : '— Cannot Be Booked'}
-                    </Button>
-                  ) : choli.status === 'RETIRED' ? (
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      onClick={() => isStaffOrAdmin ? setIsStatusModalOpen(true) : undefined}
-                      sx={{
-                        borderRadius: '16px',
-                        py: 1.5,
-                        fontSize: '0.875rem',
-                        fontWeight: 800,
-                        letterSpacing: '0.01em',
-                        backgroundColor: '#f5f5f4 !important',
-                        color: '#57534e !important',
-                        border: '1px solid #d6d3d1',
-                        cursor: isStaffOrAdmin ? 'pointer' : 'not-allowed',
-                      }}
-                    >
-                      📦 Archived {isStaffOrAdmin ? '— Click to Update' : '— Cannot Be Booked'}
-                    </Button>
-                  ) : (
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      color="primary"
-                      onClick={handleBookOutfit}
-                      startIcon={<Sparkles style={{ width: 17, height: 17, color: '#DFBD76' }} />}
-                      sx={{
-                        borderRadius: '16px',
-                        py: 1.5,
-                        fontSize: '0.875rem',
-                        fontWeight: 800,
-                        letterSpacing: '0.01em',
-                        boxShadow: '0 4px 16px rgba(8, 76, 66, 0.35)',
-                      }}
-                    >
-                      Book / Reserve This Choli
-                    </Button>
-                  )}
-                </div>
+                {/* 1. Customer Primary Booking Action (Strictly logged-in users only) */}
+                {currentUser && (
+                  <div>
+                    {choli.status === 'AT_DRY_CLEANER' ? (
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        onClick={() => isStaffOrAdmin ? setIsStatusModalOpen(true) : undefined}
+                        sx={{
+                          borderRadius: '16px',
+                          py: 1.5,
+                          fontSize: '0.875rem',
+                          fontWeight: 800,
+                          letterSpacing: '0.01em',
+                          backgroundColor: '#e0f2fe !important',
+                          color: '#0369a1 !important',
+                          border: '1px solid #7dd3fc',
+                          cursor: isStaffOrAdmin ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        🧺 At Dry Cleaner {isStaffOrAdmin ? '— Click to Update' : '— Cannot Be Booked'}
+                      </Button>
+                    ) : choli.status === 'IN_ALTERATION' ? (
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        onClick={() => isStaffOrAdmin ? setIsStatusModalOpen(true) : undefined}
+                        sx={{
+                          borderRadius: '16px',
+                          py: 1.5,
+                          fontSize: '0.875rem',
+                          fontWeight: 800,
+                          letterSpacing: '0.01em',
+                          backgroundColor: '#fef3c7 !important',
+                          color: '#92400e !important',
+                          border: '1px solid #fcd34d',
+                          cursor: isStaffOrAdmin ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        🪡 Under Alteration {isStaffOrAdmin ? '— Click to Update' : '— Cannot Be Booked'}
+                      </Button>
+                    ) : choli.status === 'RETIRED' ? (
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        onClick={() => isStaffOrAdmin ? setIsStatusModalOpen(true) : undefined}
+                        sx={{
+                          borderRadius: '16px',
+                          py: 1.5,
+                          fontSize: '0.875rem',
+                          fontWeight: 800,
+                          letterSpacing: '0.01em',
+                          backgroundColor: '#f5f5f4 !important',
+                          color: '#57534e !important',
+                          border: '1px solid #d6d3d1',
+                          cursor: isStaffOrAdmin ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        📦 Archived {isStaffOrAdmin ? '— Click to Update' : '— Cannot Be Booked'}
+                      </Button>
+                    ) : (
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        color="primary"
+                        onClick={handleBookOutfit}
+                        startIcon={<Sparkles style={{ width: 17, height: 17, color: '#DFBD76' }} />}
+                        sx={{
+                          borderRadius: '16px',
+                          py: 1.5,
+                          fontSize: '0.875rem',
+                          fontWeight: 800,
+                          letterSpacing: '0.01em',
+                          boxShadow: '0 4px 16px rgba(8, 76, 66, 0.35)',
+                        }}
+                      >
+                        Book / Reserve This Choli
+                      </Button>
+                    )}
+                  </div>
+                )}
 
                 {/* 2. Staff / Admin Action Section (With Dedicated Margin Above & Below) */}
                 {isStaffOrAdmin && (
@@ -894,7 +967,7 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
 
                 {/* 3. Customer Direct Inquiries & Social Connections Section */}
                 <div className="space-y-3 pt-1">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className={`grid ${currentUser ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
                     <Button
                       variant="outlined"
                       onClick={handleWhatsAppInquiry}
@@ -916,26 +989,28 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
                       WhatsApp
                     </Button>
 
-                    <Button
-                      variant="outlined"
-                      onClick={() => setIsQrModalOpen(true)}
-                      startIcon={<QrCode style={{ width: 15, height: 15, color: '#DFBD76' }} />}
-                      sx={{
-                        borderRadius: '14px',
-                        py: 1.1,
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        borderColor: isDark ? '#1A3E38' : '#EADFC9',
-                        color: isDark ? '#DFBD76' : '#084C42',
-                        bgcolor: isDark ? '#072622' : '#FAF8F5',
-                        '&:hover': {
-                          borderColor: '#DFBD76',
-                          bgcolor: isDark ? '#0A2E28' : 'rgba(223, 189, 118, 0.08)',
-                        },
-                      }}
-                    >
-                      Choli QR
-                    </Button>
+                    {currentUser && (
+                      <Button
+                        variant="outlined"
+                        onClick={() => setIsQrModalOpen(true)}
+                        startIcon={<QrCode style={{ width: 15, height: 15, color: '#DFBD76' }} />}
+                        sx={{
+                          borderRadius: '14px',
+                          py: 1.1,
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          borderColor: isDark ? '#1A3E38' : '#EADFC9',
+                          color: isDark ? '#DFBD76' : '#084C42',
+                          bgcolor: isDark ? '#072622' : '#FAF8F5',
+                          '&:hover': {
+                            borderColor: '#DFBD76',
+                            bgcolor: isDark ? '#0A2E28' : 'rgba(223, 189, 118, 0.08)',
+                          },
+                        }}
+                      >
+                        Choli QR
+                      </Button>
+                    )}
                   </div>
 
                   {/* Dedicated Open in Instagram App Button */}
@@ -1196,6 +1271,15 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
           choliToEdit={choli}
         />
       )}
+
+      {/* Photo Crop & Resize Modal for Existing Outfit */}
+      <ImageCropperModal
+        isOpen={isPhotoCropModalOpen}
+        onClose={() => setIsPhotoCropModalOpen(false)}
+        imageUrl={safeImages[selectedImageIdx]}
+        editingIndex={selectedImageIdx}
+        onCropSave={handleSaveDetailCrop}
+      />
 
     </div>
   );

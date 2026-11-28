@@ -18,6 +18,7 @@ export const CHOLI_CATEGORIES: { label: string; value: CholiCategory }[] = [
   { label: 'Navratri', value: 'Navratri' },
   { label: 'Reception', value: 'Reception' },
   { label: 'Partywear', value: 'Partywear' },
+  { label: 'Sider', value: 'Sider' },
 ];
 
 export const CHOLI_SIZES = [

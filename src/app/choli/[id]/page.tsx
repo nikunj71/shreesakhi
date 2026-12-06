@@ -49,7 +49,7 @@ import {
 } from 'lucide-react';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 import InstagramIcon from '@mui/icons-material/Instagram';
 import { APP_CONFIG } from '@/constants';
@@ -781,32 +781,18 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
                   </label>
 
                   <div className="rounded-2xl bg-white dark:bg-[#0A2E28] border border-[#DFBD76] p-1.5 shadow-sm">
-                    <DatePicker
+                    <BoutiqueDatePicker
                       value={checkEventDate ? dayjs(checkEventDate) : null}
                       onChange={(newValue: Dayjs | null) => {
                         setCheckEventDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
                       }}
-                      slotProps={{
-                        textField: {
-                          fullWidth: true,
-                          size: 'small',
-                          variant: 'standard',
-                          slotProps: {
-                            input: { disableUnderline: true },
-                            htmlInput: { placeholder: 'Select Event Date' },
-                          },
-                          sx: {
-                            px: 1,
-                            '& .MuiInputBase-input': {
-                              fontSize: '0.8125rem',
-                              fontWeight: 700,
-                              color: isDark ? '#DFBD76' : '#084C42',
-                            },
-                          },
-                        },
-                        popper: {
-                          sx: { zIndex: 9999 },
-                        },
+                      placeholder="Select Event Date"
+                      clearableAction
+                      textFieldSx={{ px: 1 }}
+                      inputSx={{
+                        fontSize: '0.8125rem',
+                        fontWeight: 700,
+                        color: isDark ? '#DFBD76' : '#084C42',
                       }}
                     />
                   </div>

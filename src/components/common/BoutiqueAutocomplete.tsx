@@ -4,6 +4,7 @@ import React from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
 import Popper from '@mui/material/Popper';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { styled } from '@mui/material/styles';
 import { useAppSelector } from '@/store/hooks';
 import { ChevronDown, X } from 'lucide-react';
@@ -30,6 +31,7 @@ export interface BoutiqueAutocompleteProps<T = string> {
   disableClearable?: boolean;
   disablePortal?: boolean;
   freeSolo?: boolean;
+  searchable?: boolean;
   startIcon?: React.ReactNode;
   fullWidth?: boolean;
   error?: boolean;
@@ -102,6 +104,7 @@ export function BoutiqueAutocomplete<T = string>({
   disableClearable = true,
   disablePortal = false,
   freeSolo = false,
+  searchable = false,
   startIcon,
   fullWidth = true,
   error = false,
@@ -110,6 +113,8 @@ export function BoutiqueAutocomplete<T = string>({
 }: BoutiqueAutocompleteProps<T>) {
   const { theme } = useAppSelector((state) => state.auth);
   const isDark = theme === 'dark';
+  const isMobileTouch = useMediaQuery('(pointer: coarse)');
+  const suppressKeyboard = !freeSolo && (!searchable || isMobileTouch);
 
   // Normalize options to AutocompleteOption format
   const normalizedOptions: AutocompleteOption<T>[] = React.useMemo(() => {
@@ -151,7 +156,8 @@ export function BoutiqueAutocomplete<T = string>({
         disablePortal={disablePortal}
         freeSolo={freeSolo}
         openOnFocus={true}
-        autoHighlight={true}
+        blurOnSelect={suppressKeyboard ? true : 'touch'}
+        autoHighlight={!suppressKeyboard}
         fullWidth={fullWidth}
         size={size === 'small' ? 'small' : undefined}
         slots={{
@@ -244,6 +250,15 @@ export function BoutiqueAutocomplete<T = string>({
                   </span>
                 ) : params.slotProps?.input?.startAdornment,
               },
+              htmlInput: {
+                ...params.slotProps?.htmlInput,
+                ...(suppressKeyboard
+                  ? {
+                      readOnly: true,
+                      inputMode: 'none' as const,
+                    }
+                  : {}),
+              },
             }}
             sx={{
               '& .MuiOutlinedInput-root': {
@@ -273,6 +288,8 @@ export function BoutiqueAutocomplete<T = string>({
                   padding: size === 'small' ? '5px 4px' : '8px 6px',
                   color: isDark ? '#FAF6EC' : '#1C1917',
                   cursor: 'pointer',
+                  caretColor: suppressKeyboard ? 'transparent' : undefined,
+                  userSelect: suppressKeyboard ? 'none' : undefined,
                   '&::placeholder': {
                     color: isDark ? '#9BB5AF' : '#78716C',
                     opacity: 1,

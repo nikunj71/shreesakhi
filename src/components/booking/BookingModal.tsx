@@ -27,7 +27,7 @@ import { toast } from 'sonner';
 import confetti from 'canvas-confetti';
 import { InvoiceModal } from '@/components/invoice/InvoiceModal';
 import { BoutiqueAutocomplete } from '@/components/common/BoutiqueAutocomplete';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 import { sendWhatsAppInvoice } from '@/lib/whatsapp';
 
@@ -685,23 +685,12 @@ export function BookingModal() {
                   Pickup / Trial Date *
                 </label>
                 <div className="p-1.5 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38]">
-                  <DatePicker
+                  <BoutiqueDatePicker
                     value={pickupDate ? dayjs(pickupDate) : null}
                     onChange={(newValue: Dayjs | null) => {
                       setPickupDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
                     }}
-                    slotProps={{
-                      textField: {
-                        size: 'small',
-                        variant: 'standard',
-                        slotProps: { input: { disableUnderline: true } },
-                        sx: {
-                          width: '100%',
-                          '& .MuiInputBase-input': { fontSize: '0.8125rem', py: 0.25, fontWeight: 700 }
-                        }
-                      },
-                      popper: { sx: { zIndex: 9999 } }
-                    }}
+                    inputSx={{ fontSize: '0.8125rem', py: 0.25, fontWeight: 700 }}
                   />
                 </div>
               </div>
@@ -711,23 +700,12 @@ export function BookingModal() {
                   Return Due Date *
                 </label>
                 <div className="p-1.5 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38]">
-                  <DatePicker
+                  <BoutiqueDatePicker
                     value={returnDate ? dayjs(returnDate) : null}
                     onChange={(newValue: Dayjs | null) => {
                       setReturnDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
                     }}
-                    slotProps={{
-                      textField: {
-                        size: 'small',
-                        variant: 'standard',
-                        slotProps: { input: { disableUnderline: true } },
-                        sx: {
-                          width: '100%',
-                          '& .MuiInputBase-input': { fontSize: '0.8125rem', py: 0.25, fontWeight: 700 }
-                        }
-                      },
-                      popper: { sx: { zIndex: 9999 } }
-                    }}
+                    inputSx={{ fontSize: '0.8125rem', py: 0.25, fontWeight: 700 }}
                   />
                 </div>
               </div>

@@ -47,7 +47,7 @@ import {
   ClipboardList,
   ArrowUpRight,
 } from 'lucide-react';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 import { toast } from 'sonner';
 
@@ -437,30 +437,18 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
         <div className="flex items-center gap-2.5">
           <div className="w-full sm:w-48 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38]">
             <CalendarIcon className="w-3.5 h-3.5 text-[#DFBD76] flex-shrink-0" />
-            <DatePicker
+            <BoutiqueDatePicker
               value={selectedDate ? dayjs(selectedDate) : null}
               onChange={(newValue: Dayjs | null) => {
                 setSelectedDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
               }}
-              slotProps={{
-                textField: {
-                  size: 'small',
-                  variant: 'standard',
-                  fullWidth: true,
-                  slotProps: {
-                    input: { disableUnderline: true },
-                    htmlInput: { placeholder: 'Filter by Date' },
-                  },
-                  sx: {
-                    '& .MuiInputBase-input': {
-                      fontSize: '0.75rem',
-                      py: 0.4,
-                      fontWeight: 600,
-                      color: 'inherit',
-                    },
-                  },
-                },
-                popper: { sx: { zIndex: 9999 } },
+              placeholder="Filter by Date"
+              clearableAction
+              inputSx={{
+                fontSize: '0.75rem',
+                py: 0.4,
+                fontWeight: 600,
+                color: 'inherit',
               }}
             />
             {selectedDate && (

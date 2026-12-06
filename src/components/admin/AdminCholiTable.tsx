@@ -44,7 +44,7 @@ import {
   Archive,
   FileSpreadsheet
 } from 'lucide-react';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 import InstagramIcon from '@mui/icons-material/Instagram';
 import { APP_CONFIG } from '@/constants';
@@ -542,7 +542,7 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
         <div className="w-full sm:w-auto flex items-center justify-between gap-1.5 py-1 px-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] text-xs shadow-sm">
           <div className="flex items-center gap-2 flex-1">
             <CalendarIcon className="w-4 h-4 text-[#084C42] dark:text-[#DFBD76] flex-shrink-0" />
-            <DatePicker
+            <BoutiqueDatePicker
               value={filterEventDate ? dayjs(filterEventDate) : null}
               onChange={(newValue: Dayjs | null) => {
                 const val = newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '';
@@ -551,29 +551,14 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
                   toast.info(`Filtering choli availability for ${val}`);
                 }
               }}
-              slotProps={{
-                textField: {
-                  size: 'small',
-                  variant: 'standard',
-                  fullWidth: true,
-                  slotProps: {
-                    input: { disableUnderline: true },
-                    htmlInput: { placeholder: 'Filter Event Date' },
-                  },
-                  sx: {
-                    width: '100%',
-                    flex: 1,
-                    '& .MuiInputBase-input': {
-                      fontSize: '0.8125rem',
-                      py: 0.35,
-                      fontWeight: 600,
-                      color: 'inherit',
-                    },
-                  },
-                },
-                popper: {
-                  sx: { zIndex: 9999 },
-                },
+              placeholder="Filter Event Date"
+              clearableAction
+              textFieldSx={{ flex: 1 }}
+              inputSx={{
+                fontSize: '0.8125rem',
+                py: 0.35,
+                fontWeight: 600,
+                color: 'inherit',
               }}
             />
           </div>

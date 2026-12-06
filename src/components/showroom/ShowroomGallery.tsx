@@ -47,7 +47,7 @@ import {
   ShoppingBag,
   PlusCircle
 } from 'lucide-react';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 import InstagramIcon from '@mui/icons-material/Instagram';
 import { APP_CONFIG } from '@/constants';
@@ -251,7 +251,7 @@ export function ShowroomGallery({ onCheckCalendar, onSwitchToTable, onOpenAddMod
           {currentUser && (
             <div className="md:col-span-6 flex items-center gap-2 p-1.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#DFBD76]/50 shadow-inner">
               <CalendarIcon className="w-4 h-4 text-[#DFBD76] ml-2 flex-shrink-0" />
-              <DatePicker
+              <BoutiqueDatePicker
                 value={filterEventDate ? dayjs(filterEventDate) : null}
                 onChange={(newValue: Dayjs | null) => {
                   const val = newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '';
@@ -260,27 +260,14 @@ export function ShowroomGallery({ onCheckCalendar, onSwitchToTable, onOpenAddMod
                     toast.info(`Checking choli availability for ${val}`);
                   }
                 }}
-                slotProps={{
-                  textField: {
-                    size: 'small',
-                    variant: 'standard',
-                    slotProps: {
-                      input: { disableUnderline: true },
-                      htmlInput: { placeholder: 'Select Event Date to Check Availability' },
-                    },
-                    sx: {
-                      flex: 1,
-                      '& .MuiInputBase-input': {
-                        fontSize: '0.8125rem',
-                        py: 0.5,
-                        fontWeight: 600,
-                        color: 'inherit',
-                      },
-                    },
-                  },
-                  popper: {
-                    sx: { zIndex: 9999 },
-                  },
+                placeholder="Select Event Date to Check Availability"
+                clearableAction
+                textFieldSx={{ flex: 1 }}
+                inputSx={{
+                  fontSize: '0.8125rem',
+                  py: 0.5,
+                  fontWeight: 600,
+                  color: 'inherit',
                 }}
               />
               {filterEventDate && (

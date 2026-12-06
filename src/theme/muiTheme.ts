@@ -133,6 +133,9 @@ export function getShreeSakhiMuiTheme(mode: 'light' | 'dark') {
       },
       MuiDialog: {
         styleOverrides: {
+          root: {
+            zIndex: 100000,
+          },
           paper: {
             borderRadius: 24,
             backgroundImage: 'none',
@@ -155,6 +158,9 @@ export function getShreeSakhiMuiTheme(mode: 'light' | 'dark') {
       },
       MuiPickerPopper: {
         styleOverrides: {
+          root: {
+            zIndex: 100000,
+          },
           paper: {
             backgroundColor: isDark ? '#072622' : '#FFFFFF',
             border: isDark ? '1px solid rgba(223, 189, 118, 0.3)' : '1px solid rgba(8, 76, 66, 0.15)',

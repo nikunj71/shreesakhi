@@ -16,7 +16,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 import Button from '@mui/material/Button';
 
@@ -151,33 +151,19 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
               Select Your Target Event Date:
             </label>
             <div className="p-2 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border-2 border-[#DFBD76]">
-              <DatePicker
+              <BoutiqueDatePicker
                 value={checkDate ? dayjs(checkDate) : null}
                 onChange={(newValue: Dayjs | null) => {
                   if (newValue && newValue.isValid()) {
                     setCheckDate(newValue.format('YYYY-MM-DD'));
                   }
                 }}
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    size: 'medium',
-                    variant: 'standard',
-                    slotProps: {
-                      input: { disableUnderline: true },
-                    },
-                    sx: {
-                      px: 1,
-                      '& .MuiInputBase-input': {
-                        fontSize: '1rem',
-                        fontWeight: 800,
-                        color: '#084C42',
-                      },
-                    },
-                  },
-                  popper: {
-                    sx: { zIndex: 9999 },
-                  },
+                size="medium"
+                textFieldSx={{ px: 1 }}
+                inputSx={{
+                  fontSize: '1rem',
+                  fontWeight: 800,
+                  color: '#084C42',
                 }}
               />
             </div>

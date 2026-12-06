@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { 
   updateBookingPayment, 
@@ -13,6 +13,7 @@ import {
 } from '@/store/bookingSlice';
 import { recordRentalEarnings, reverseRentalEarnings, fetchCholis, updateCholiApi } from '@/store/choliSlice';
 import { Booking, BookingStatus, DepositRefundStatus, Choli } from '@/types';
+import { getBookingMonthKey, summarizeBookingsByMonth } from '@/lib/bookingAnalytics';
 import { 
   ClipboardList, 
   Search, 
@@ -26,7 +27,13 @@ import {
   Trash2,
   Shirt,
   Waves,
-  Scissors
+  Scissors,
+  Calendar,
+  Layers,
+  Tag,
+  ChevronDown,
+  ChevronUp,
+  X
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { InvoiceModal } from '@/components/invoice/InvoiceModal';
@@ -45,10 +52,23 @@ export function BookingsList() {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [filterPayment, setFilterPayment] = useState<string>('ALL');
+  const [filterMonth, setFilterMonth] = useState<string>('ALL');
+  const [filterSku, setFilterSku] = useState<string>('ALL');
+  const [showMonthSummary, setShowMonthSummary] = useState<boolean>(true);
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<any>(null);
   const [statusCholi, setStatusCholi] = useState<Choli | null>(null);
   const [bookingToCancel, setBookingToCancel] = useState<{ bookingId: string; booking: any } | null>(null);
   const [bookingToDelete, setBookingToDelete] = useState<any>(null);
+
+  const monthlySummaries = useMemo(
+    () => summarizeBookingsByMonth(bookings, cholis),
+    [bookings, cholis]
+  );
+
+  const selectedMonthSummary = useMemo(
+    () => monthlySummaries.find((m) => m.monthKey === filterMonth) || null,
+    [monthlySummaries, filterMonth]
+  );
 
   // Filter bookings
   const filtered = bookings.filter((b) => {
@@ -61,8 +81,12 @@ export function BookingsList() {
 
     const matchesStatus = filterStatus === 'ALL' || b.status === filterStatus;
     const matchesPayment = filterPayment === 'ALL' || b.paymentStatus === filterPayment;
+    const matchesMonth = filterMonth === 'ALL' || getBookingMonthKey(b) === filterMonth;
+    const matchesSku =
+      filterSku === 'ALL' ||
+      (b.choliSku || '').trim().toUpperCase() === filterSku.trim().toUpperCase();
 
-    return matchesSearch && matchesStatus && matchesPayment;
+    return matchesSearch && matchesStatus && matchesPayment && matchesMonth && matchesSku;
   });
 
   const handleClearPayment = (b: any) => {
@@ -154,9 +178,9 @@ export function BookingsList() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto flex-wrap">
           {/* Search Input */}
-          <div className="relative w-full sm:w-64">
+          <div className="relative w-full sm:w-56">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78716C] dark:text-[#9BB5AF]" />
             <input
               type="text"
@@ -164,6 +188,26 @@ export function BookingsList() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] text-xs text-[#1C1917] dark:text-[#FAF6EC] focus:border-[#084C42] dark:focus:border-[#DFBD76] outline-none"
+            />
+          </div>
+
+          {/* Month Filter Autocomplete */}
+          <div className="w-full sm:w-48">
+            <BoutiqueAutocomplete
+              options={[
+                { value: 'ALL', label: 'All Months', badge: `${bookings.length} total` },
+                ...monthlySummaries.map((m) => ({
+                  value: m.monthKey,
+                  label: m.label,
+                  badge: `${m.activeOrdersCount} ord • ${m.uniqueCodesCount} codes`,
+                })),
+              ]}
+              value={filterMonth}
+              onChange={(val) => {
+                setFilterMonth(val);
+                setFilterSku('ALL');
+              }}
+              placeholder="Filter Month..."
             />
           </div>
 
@@ -182,8 +226,267 @@ export function BookingsList() {
               placeholder="Filter Status..."
             />
           </div>
+
+          {(search || filterStatus !== 'ALL' || filterMonth !== 'ALL' || filterSku !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setFilterStatus('ALL');
+                setFilterPayment('ALL');
+                setFilterMonth('ALL');
+                setFilterSku('ALL');
+              }}
+              className="px-3 py-2 rounded-xl text-xs font-bold border border-[#EADFC9] dark:border-[#1A3E38] text-[#78716C] dark:text-[#9BB5AF] hover:text-[#084C42] dark:hover:text-[#DFBD76] hover:bg-[#FAF8F5] dark:hover:bg-[#041A17] flex items-center gap-1 transition-all"
+              title="Reset all filters"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Month-Wise Orders & Per-Code (SKU) Count Panel */}
+      {monthlySummaries.length > 0 && (
+        <div className="bg-white dark:bg-[#072622] p-4 sm:p-5 rounded-2xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#DFBD76]/15 border border-[#DFBD76]/40 flex items-center justify-center text-[#084C42] dark:text-[#DFBD76]">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-serif text-base sm:text-lg font-bold text-[#1C1917] dark:text-[#FAF6EC]">
+                  Month-Wise Orders &amp; Code Count
+                </h3>
+                <p className="text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
+                  Select any month to view all orders and how many times each Choli SKU code was booked
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowMonthSummary((prev) => !prev)}
+              className="px-3 py-1.5 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] text-xs font-bold text-[#084C42] dark:text-[#DFBD76] hover:bg-[#FAF8F5] dark:hover:bg-[#041A17] flex items-center gap-1.5 transition-all"
+            >
+              <span>{showMonthSummary ? 'Hide Summary' : 'Show Summary'}</span>
+              {showMonthSummary ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          {/* Month Quick-Filter Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
+            <button
+              type="button"
+              onClick={() => {
+                setFilterMonth('ALL');
+                setFilterSku('ALL');
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
+                filterMonth === 'ALL'
+                  ? 'bg-[#084C42] text-[#FAF6EC] border-[#DFBD76]/60 shadow-sm'
+                  : 'bg-[#FAF8F5] dark:bg-[#041A17] text-[#78716C] dark:text-[#9BB5AF] border-[#EADFC9] dark:border-[#1A3E38] hover:border-[#DFBD76]'
+              }`}
+            >
+              All Months ({bookings.length})
+            </button>
+            {monthlySummaries.map((m) => (
+              <button
+                key={m.monthKey}
+                type="button"
+                onClick={() => {
+                  setFilterMonth(m.monthKey);
+                  setFilterSku('ALL');
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border flex items-center gap-1.5 ${
+                  filterMonth === m.monthKey
+                    ? 'bg-[#084C42] text-[#FAF6EC] border-[#DFBD76]/60 shadow-sm'
+                    : 'bg-[#FAF8F5] dark:bg-[#041A17] text-[#1C1917] dark:text-[#FAF6EC] border-[#EADFC9] dark:border-[#1A3E38] hover:border-[#DFBD76]'
+                }`}
+              >
+                <span>{m.shortLabel}</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  filterMonth === m.monthKey
+                    ? 'bg-[#DFBD76] text-[#041A17]'
+                    : 'bg-[#084C42]/10 dark:bg-[#DFBD76]/15 text-[#084C42] dark:text-[#DFBD76]'
+                }`}>
+                  {m.activeOrdersCount} ord • {m.uniqueCodesCount} codes
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {showMonthSummary && (
+            selectedMonthSummary ? (
+              <div className="space-y-3 pt-2 border-t border-[#EADFC9]/60 dark:border-[#1A3E38]">
+                {/* Selected Month Totals */}
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FAF8F5] dark:bg-[#041A17] p-3.5 rounded-2xl border border-[#EADFC9]/70 dark:border-[#1A3E38]">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span className="font-serif text-base font-bold text-[#084C42] dark:text-[#DFBD76]">
+                      {selectedMonthSummary.label}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#084C42] text-[#FAF6EC]">
+                      {selectedMonthSummary.activeOrdersCount} Orders
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#DFBD76]/25 text-[#084C42] dark:text-[#DFBD76] border border-[#DFBD76]/40">
+                      {selectedMonthSummary.uniqueCodesCount} Unique Codes
+                    </span>
+                    {selectedMonthSummary.cancelledCount > 0 && (
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                        {selectedMonthSummary.cancelledCount} Cancelled
+                      </span>
+                    )}
+                    {currentUser?.role === 'ADMIN' && (
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        Rent Collected: ₹{selectedMonthSummary.totalRentRevenue.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </div>
+
+                  {filterSku !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterSku('ALL')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 hover:opacity-90"
+                    >
+                      <span>Filtered Code: {filterSku}</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Per-Code (SKU) Breakdown for Selected Month */}
+                {selectedMonthSummary.codeCounts.length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#9BB5AF]">
+                      <span className="flex items-center gap-1.5">
+                        <Tag className="w-3.5 h-3.5 text-[#DFBD76]" />
+                        <span>Code-Wise Order Count in {selectedMonthSummary.shortLabel} (Click a code to filter orders)</span>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                      {selectedMonthSummary.codeCounts.map((item) => {
+                        const isSelected = filterSku.toUpperCase() === item.sku.toUpperCase();
+                        return (
+                          <button
+                            key={item.sku}
+                            type="button"
+                            onClick={() => setFilterSku(isSelected ? 'ALL' : item.sku)}
+                            className={`text-left p-2.5 rounded-xl border transition-all flex items-center gap-2.5 cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#084C42] text-[#FAF6EC] border-[#DFBD76] ring-2 ring-[#DFBD76]/40 shadow-md'
+                                : 'bg-[#FAF8F5] dark:bg-[#041A17] border-[#EADFC9] dark:border-[#1A3E38] hover:border-[#DFBD76]'
+                            }`}
+                          >
+                            <img
+                              src={item.choliImage || '/logo-cropped.png'}
+                              alt={item.choliName}
+                              className="w-9 h-11 rounded-lg object-cover border border-[#EADFC9]/60 flex-shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className={`font-mono font-extrabold text-xs truncate ${
+                                  isSelected ? 'text-[#DFBD76]' : 'text-[#084C42] dark:text-[#DFBD76]'
+                                }`}>
+                                  {item.sku}
+                                </span>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold flex-shrink-0 ${
+                                  isSelected
+                                    ? 'bg-[#DFBD76] text-[#041A17]'
+                                    : 'bg-[#084C42] text-[#FAF6EC] dark:bg-[#DFBD76]/20 dark:text-[#DFBD76]'
+                                }`}>
+                                  {item.count} {item.count === 1 ? 'ord' : 'ords'}
+                                </span>
+                              </div>
+                              <p className={`text-[10px] truncate mt-0.5 ${
+                                isSelected ? 'text-[#E0E7E5]' : 'text-[#78716C] dark:text-[#9CA3AF]'
+                              }`}>
+                                {item.choliName}
+                              </p>
+                              {currentUser?.role === 'ADMIN' && (
+                                <p className={`text-[10px] font-bold mt-0.5 ${
+                                  isSelected ? 'text-emerald-300' : 'text-emerald-700 dark:text-emerald-400'
+                                }`}>
+                                  ₹{item.rentRevenue.toLocaleString('en-IN')}
+                                </p>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#78716C] dark:text-[#9CA3AF] italic">
+                    No active outfit codes booked in {selectedMonthSummary.label}.
+                  </p>
+                )}
+              </div>
+            ) : (
+              /* Overview Grid Across All Months */
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-[#EADFC9]/60 dark:border-[#1A3E38]">
+                {monthlySummaries.map((m) => (
+                  <button
+                    key={m.monthKey}
+                    type="button"
+                    onClick={() => {
+                      setFilterMonth(m.monthKey);
+                      setFilterSku('ALL');
+                    }}
+                    className="text-left p-4 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] hover:border-[#DFBD76] hover:shadow-md transition-all space-y-2.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-serif text-base font-bold text-[#084C42] dark:text-[#DFBD76]">
+                        {m.label}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#084C42] text-[#FAF6EC]">
+                        {m.activeOrdersCount} Orders
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#DFBD76]/20 text-[#084C42] dark:text-[#DFBD76] font-bold">
+                        <Layers className="w-3 h-3" />
+                        {m.uniqueCodesCount} Unique Codes
+                      </span>
+                      {m.cancelledCount > 0 && (
+                        <span className="text-red-600 dark:text-red-400 font-semibold">
+                          • {m.cancelledCount} Cancelled
+                        </span>
+                      )}
+                      {currentUser?.role === 'ADMIN' && (
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold ml-auto">
+                          ₹{m.totalRentRevenue.toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    </div>
+
+                    {m.codeCounts.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {m.codeCounts.slice(0, 5).map((c) => (
+                          <span
+                            key={c.sku}
+                            className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-white dark:bg-[#072622] border border-[#EADFC9] dark:border-[#1A3E38] text-[#1C1917] dark:text-[#FAF6EC]"
+                          >
+                            {c.sku} <span className="text-[#084C42] dark:text-[#DFBD76]">×{c.count}</span>
+                          </span>
+                        ))}
+                        {m.codeCounts.length > 5 && (
+                          <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold text-[#78716C] dark:text-[#9BB5AF]">
+                            +{m.codeCounts.length - 5} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+        </div>
+      )}
 
       {/* Bookings Table / Card List */}
       {bookingsLoading && bookings.length === 0 ? (

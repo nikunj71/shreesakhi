@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AnalyticsSkeleton } from '@/components/common/BoutiqueLoader';
+import { summarizeBookingsByMonth } from '@/lib/bookingAnalytics';
+import { Tag, ClipboardList, X } from 'lucide-react';
 
 export function AnalyticsDashboard() {
   const dispatch = useAppDispatch();
@@ -39,6 +41,8 @@ export function AnalyticsDashboard() {
   // Chart view state toggles
   const [monthlyMetric, setMonthlyMetric] = useState<'revenue' | 'rentals' | 'both'>('revenue');
   const [categoryMetric, setCategoryMetric] = useState<'revenue' | 'count'>('count');
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>('');
+  const [selectedCodeSku, setSelectedCodeSku] = useState<string>('ALL');
 
   // STRICT ACCESS CHECK: Only Admin can access financial analytics
   if (currentUser?.role !== 'ADMIN') {
@@ -293,6 +297,29 @@ export function AnalyticsDashboard() {
       fontWeight: 600,
     },
   };
+
+  const monthlyBreakdown = useMemo(
+    () => summarizeBookingsByMonth(bookings, cholis),
+    [bookings, cholis]
+  );
+
+  const activeMonthReport = useMemo(() => {
+    if (monthlyBreakdown.length === 0) return null;
+    if (selectedMonthKey) {
+      return monthlyBreakdown.find((m) => m.monthKey === selectedMonthKey) || monthlyBreakdown[0];
+    }
+    const now = new Date();
+    const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return monthlyBreakdown.find((m) => m.monthKey === currentKey) || monthlyBreakdown[0];
+  }, [monthlyBreakdown, selectedMonthKey]);
+
+  const activeMonthFilteredOrders = useMemo(() => {
+    if (!activeMonthReport) return [];
+    if (selectedCodeSku === 'ALL') return activeMonthReport.orders;
+    return activeMonthReport.orders.filter(
+      (b) => (b.choliSku || '').trim().toUpperCase() === selectedCodeSku.trim().toUpperCase()
+    );
+  }, [activeMonthReport, selectedCodeSku]);
 
   const totalCompletedBookings = bookings.filter((b) => b.status !== 'CANCELLED').length;
 
@@ -652,6 +679,249 @@ export function AnalyticsDashboard() {
           </div>
         </div>
 
+      </div>
+
+      {/* Row 3B: Month-Wise All Orders & Choli Code (SKU) Count Breakdown */}
+      <div className="bg-white dark:bg-[#072622] p-5 sm:p-6 rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EADFC9]/60 dark:border-[#1A3E38] pb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-[#DFBD76]" />
+              <h3 className="font-serif text-lg font-bold text-[#1C1917] dark:text-[#FAF6EC]">
+                Month-Wise All Orders &amp; Code Count Report
+              </h3>
+            </div>
+            <p className="text-xs text-[#78716C] dark:text-[#9CA3AF]">
+              Inspect every order placed in a particular month along with how many times each Choli code (SKU) was booked
+            </p>
+          </div>
+
+          {monthlyBreakdown.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+              {monthlyBreakdown.map((m) => {
+                const isActive = activeMonthReport?.monthKey === m.monthKey;
+                return (
+                  <button
+                    key={m.monthKey}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMonthKey(m.monthKey);
+                      setSelectedCodeSku('ALL');
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#084C42] text-[#FAF6EC] border-[#DFBD76]/60 shadow-sm'
+                        : 'bg-[#FAF8F5] dark:bg-[#041A17] text-[#1C1917] dark:text-[#FAF6EC] border-[#EADFC9] dark:border-[#1A3E38] hover:border-[#DFBD76]'
+                    }`}
+                  >
+                    {m.shortLabel} ({m.activeOrdersCount})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {activeMonthReport ? (
+          <div className="space-y-5">
+            {/* Month Summary Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/70 dark:border-[#1A3E38]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#9CA3AF] block">
+                  Selected Month
+                </span>
+                <p className="font-serif text-base sm:text-lg font-bold text-[#084C42] dark:text-[#DFBD76] mt-0.5">
+                  {activeMonthReport.label}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/70 dark:border-[#1A3E38]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#9CA3AF] block">
+                  Total Active Orders
+                </span>
+                <p className="font-serif text-base sm:text-lg font-bold text-[#1C1917] dark:text-[#FAF6EC] mt-0.5">
+                  {activeMonthReport.activeOrdersCount} Orders
+                  {activeMonthReport.cancelledCount > 0 && (
+                    <span className="text-[11px] font-normal text-red-500 ml-1">
+                      (+{activeMonthReport.cancelledCount} cancelled)
+                    </span>
+                  )}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/70 dark:border-[#1A3E38]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#9CA3AF] block">
+                  Unique Codes Booked
+                </span>
+                <p className="font-serif text-base sm:text-lg font-bold text-[#084C42] dark:text-[#DFBD76] mt-0.5">
+                  {activeMonthReport.uniqueCodesCount} Choli Codes
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/70 dark:border-[#1A3E38]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#9CA3AF] block">
+                  Month Rent Collected
+                </span>
+                <p className="font-serif text-base sm:text-lg font-bold text-[#15803D] dark:text-[#22C55E] mt-0.5">
+                  ₹{activeMonthReport.totalRentRevenue.toLocaleString('en-IN')}
+                </p>
+              </div>
+            </div>
+
+            {/* Split View: Per-Code Count (Left) + All Orders in Month (Right) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Left 5 cols: Code Count Table */}
+              <div className="lg:col-span-5 rounded-2xl border border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5]/60 dark:bg-[#041A17]/60 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#084C42] dark:text-[#DFBD76] flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5" />
+                    <span>Code-Wise Count ({activeMonthReport.uniqueCodesCount} Codes)</span>
+                  </h4>
+                  {selectedCodeSku !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCodeSku('ALL')}
+                      className="text-[10px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-0.5 hover:underline"
+                    >
+                      <span>Show All</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {activeMonthReport.codeCounts.length > 0 ? (
+                  <div className="space-y-2 max-h-80 overflow-y-auto pr-1 custom-scrollbar">
+                    {activeMonthReport.codeCounts.map((code) => {
+                      const isSelected = selectedCodeSku.toUpperCase() === code.sku.toUpperCase();
+                      return (
+                        <button
+                          key={code.sku}
+                          type="button"
+                          onClick={() => setSelectedCodeSku(isSelected ? 'ALL' : code.sku)}
+                          className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#084C42] text-[#FAF6EC] border-[#DFBD76] shadow-sm'
+                              : 'bg-white dark:bg-[#072622] border-[#EADFC9]/80 dark:border-[#1A3E38] hover:border-[#DFBD76]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={code.choliImage || '/logo-cropped.png'}
+                              alt={code.choliName}
+                              className="w-9 h-10 rounded-lg object-cover border border-[#EADFC9]/50 flex-shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <span className={`font-mono font-extrabold text-xs block ${
+                                isSelected ? 'text-[#DFBD76]' : 'text-[#084C42] dark:text-[#DFBD76]'
+                              }`}>
+                                {code.sku}
+                              </span>
+                              <span className={`text-[11px] truncate block ${
+                                isSelected ? 'text-[#E0E7E5]' : 'text-[#78716C] dark:text-[#9CA3AF]'
+                              }`}>
+                                {code.choliName}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="text-right flex-shrink-0">
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                              isSelected
+                                ? 'bg-[#DFBD76] text-[#041A17]'
+                                : 'bg-[#084C42]/10 text-[#084C42] dark:bg-[#DFBD76]/20 dark:text-[#DFBD76]'
+                            }`}>
+                              {code.count} {code.count === 1 ? 'Order' : 'Orders'}
+                            </span>
+                            <span className={`block text-[10px] font-bold mt-0.5 ${
+                              isSelected ? 'text-emerald-300' : 'text-emerald-700 dark:text-emerald-400'
+                            }`}>
+                              ₹{code.rentRevenue.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#78716C] dark:text-[#9CA3AF] py-6 text-center">
+                    No active codes booked in this month.
+                  </p>
+                )}
+              </div>
+
+              {/* Right 7 cols: All Orders in Selected Month */}
+              <div className="lg:col-span-7 rounded-2xl border border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5]/60 dark:bg-[#041A17]/60 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#084C42] dark:text-[#DFBD76] flex items-center gap-1.5">
+                    <ClipboardList className="w-3.5 h-3.5" />
+                    <span>
+                      All Orders in {activeMonthReport.shortLabel}
+                      {selectedCodeSku !== 'ALL' ? ` • Code ${selectedCodeSku}` : ''} ({activeMonthFilteredOrders.length})
+                    </span>
+                  </h4>
+                </div>
+
+                {activeMonthFilteredOrders.length > 0 ? (
+                  <div className="space-y-2 max-h-80 overflow-y-auto pr-1 custom-scrollbar">
+                    {activeMonthFilteredOrders.map((b) => (
+                      <div
+                        key={b._id}
+                        className="p-3 rounded-xl bg-white dark:bg-[#072622] border border-[#EADFC9]/80 dark:border-[#1A3E38] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-[#084C42] text-[#FAF6EC]">
+                              {b.choliSku}
+                            </span>
+                            <span className="font-bold text-[#1C1917] dark:text-[#FAF6EC] truncate">
+                              {b.customer.name}
+                            </span>
+                            <span className="text-[10px] font-mono text-[#78716C] dark:text-[#9CA3AF]">
+                              ({b.bookingNumber})
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#78716C] dark:text-[#9CA3AF] truncate">
+                            {b.choliName} • {b.pickupDate} to {b.returnExpectedDate}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center sm:flex-col sm:items-end justify-between gap-1 flex-shrink-0">
+                          <span className="font-serif font-bold text-sm text-[#084C42] dark:text-[#DFBD76]">
+                            ₹{(b.rentAmount ?? 0).toLocaleString('en-IN')}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              b.paymentStatus === 'CLEARED'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : b.paymentStatus === 'PARTIAL'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                            }`}>
+                              {b.paymentStatus === 'CLEARED' ? 'Paid' : b.paymentStatus}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              b.status === 'CANCELLED'
+                                ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300'
+                                : 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+                            }`}>
+                              {b.status}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#78716C] dark:text-[#9CA3AF] py-6 text-center">
+                    No orders found for this filter.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="py-12 text-center text-xs text-[#78716C] dark:text-[#9CA3AF] space-y-1">
+            <Info className="w-6 h-6 mx-auto text-[#DFBD76]" />
+            <p>No booking orders recorded yet to build month-wise code statistics.</p>
+          </div>
+        )}
       </div>
 
       {/* Row 4: Top Outfits Capital Recovery vs Revenue Chart (Full Width) */}

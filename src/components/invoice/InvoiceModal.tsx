@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Booking, Choli } from '@/types';
 import { 
   Printer, 
@@ -17,6 +18,7 @@ import {
 import { toast } from 'sonner';
 import { sendWhatsAppInvoice } from '@/lib/whatsapp';
 import { downloadInvoicePdf } from '@/lib/pdf';
+import { APP_CONFIG } from '@/constants';
 
 interface InvoiceModalProps {
   booking: Booking | null;
@@ -41,7 +43,7 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !booking) return null;
+  if (!isOpen || !booking || typeof document === 'undefined') return null;
 
   const invoiceNumber = `INV-${booking.bookingNumber.replace('BK-', '')}`;
   const invoiceDate = new Date(booking.createdAt).toLocaleDateString('en-IN', {
@@ -58,18 +60,19 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
     sendWhatsAppInvoice(booking);
   };
 
-  return (
-    <div 
-      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static select-none sm:select-auto"
+  const modalContent = (
+    <div
+      data-invoice-portal="true"
+      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto print:block print:overflow-visible select-none sm:select-auto"
       onClick={onClose}
     >
       <div 
-        className="relative w-full max-w-3xl bg-white dark:bg-[#072622] rounded-2xl sm:rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2.5rem)] flex flex-col print:border-none print:shadow-none print:my-0 print:rounded-none print:w-full print:max-h-none print:overflow-visible print:block"
+        className="relative w-full max-w-3xl bg-white dark:bg-[#072622] rounded-2xl sm:rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2.5rem)] flex flex-col print:border-none print:shadow-none print:my-0 print:rounded-none print:w-full print:max-w-none print:max-h-none print:overflow-visible print:block print:bg-white"
         onClick={(e) => e.stopPropagation()}
       >
         
         {/* Sticky Modal Top Action Bar (Always visible while scrolling, hidden during print) */}
-        <div className="sticky top-0 z-30 flex-shrink-0 bg-gradient-to-r from-[#032620] via-[#084C42] to-[#0D5C51] px-3.5 py-3 sm:px-5 sm:py-3.5 text-white flex items-center justify-between border-b border-white/10 shadow-md">
+        <div className="print:hidden sticky top-0 z-30 flex-shrink-0 bg-gradient-to-r from-[#032620] via-[#084C42] to-[#0D5C51] px-3.5 py-3 sm:px-5 sm:py-3.5 text-white flex items-center justify-between border-b border-white/10 shadow-md">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 pr-2">
             <span className="font-serif font-bold text-sm sm:text-base text-[#DFBD76] truncate">
               Tax Invoice
@@ -137,15 +140,10 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
                 <div className="h-16 px-3 py-1.5 rounded-2xl bg-[#025151] border-2 border-[#DFBD76] flex items-center justify-center shadow-sm print:border-stone-800 print:shadow-none flex-shrink-0">
                   <img src="/logo-cropped.png" alt="श्री SAKHI BOUTIQUE" className="h-full w-auto object-contain" />
                 </div>
-                <div>
-                  <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#084C42] dark:text-[#DFBD76] print:text-[#084C42]">
-                    श्री SAKHI BOUTIQUE
-                  </h1>
-                </div>
               </div>
               <p className="text-xs text-[#78716C] dark:text-[#9BB5AF] print:text-stone-600 mt-2 max-w-xs leading-relaxed">
-                Plot 14, Designer Atelier Lane, Heritage Fashion Avenue, Mumbai - 400050<br/>
-                Phone: +91 98200 12345 | GSTIN: 24AAACS1234F1Z8
+                {APP_CONFIG.LOCATION}<br/>
+                Phone: {APP_CONFIG.PHONE} | Email: {APP_CONFIG.EMAIL}
               </p>
             </div>
 
@@ -265,7 +263,7 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
                   </tr>
                 )}
 
-                {booking.advanceAmount && booking.advanceAmount > 0 && (
+                {(booking.advanceAmount ?? 0) > 0 && (
                   <tr className="bg-amber-50/50 dark:bg-amber-950/20 print:bg-stone-50">
                     <td className="py-2.5 px-2">
                       <span className="font-semibold text-amber-900 dark:text-amber-300 print:text-black">
@@ -322,7 +320,7 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
                 ₹{booking.finalTotal.toLocaleString('en-IN')}
               </p>
 
-              {booking.advanceAmount && booking.advanceAmount > 0 && booking.paymentStatus === 'PARTIAL' && (
+              {(booking.advanceAmount ?? 0) > 0 && booking.paymentStatus === 'PARTIAL' && (
                 <div className="pt-1 text-xs space-y-0.5">
                   <div className="text-emerald-700 dark:text-emerald-400 font-semibold">
                     Advance Paid: ₹{Number(booking.advanceAmount).toLocaleString('en-IN')}
@@ -391,18 +389,12 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
             >
               Close Invoice
             </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="flex-1 sm:flex-initial py-2.5 px-4 rounded-xl bg-[#084C42] hover:bg-[#0D5C51] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print / PDF</span>
-            </button>
           </div>
         </div>
 
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }

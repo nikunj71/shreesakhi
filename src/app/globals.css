@@ -159,4 +159,18 @@ select option {
   }
 }
 
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  body:has([data-invoice-portal="true"]) > *:not([data-invoice-portal="true"]) {
+    display: none !important;
+  }
+}
+
 

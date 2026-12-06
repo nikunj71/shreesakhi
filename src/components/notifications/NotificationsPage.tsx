@@ -34,7 +34,6 @@ import {
   Clock,
   Smartphone,
   Sparkles,
-  Search,
   Send,
   X,
   User,
@@ -63,7 +62,6 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
 
   const [filterTab, setFilterTab] = useState<FilterTab>('TODAY');
   const [selectedDate, setSelectedDate] = useState<string>('');
-  const [search, setSearch] = useState<string>('');
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
   const [isSendingMobile, setIsSendingMobile] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<BookingScheduleNotification | null>(null);
@@ -133,20 +131,9 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
         if (filterTab === 'OVERDUE' && n.urgency !== 'overdue') return false;
       }
 
-      if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        const matches =
-          n.booking.choliSku.toLowerCase().includes(q) ||
-          n.booking.choliName.toLowerCase().includes(q) ||
-          n.booking.customer.name.toLowerCase().includes(q) ||
-          n.booking.customer.phone.toLowerCase().includes(q) ||
-          n.booking.bookingNumber.toLowerCase().includes(q);
-        if (!matches) return false;
-      }
-
       return true;
     });
-  }, [allNotifications, filterTab, selectedDate, search]);
+  }, [allNotifications, filterTab, selectedDate]);
 
   const handleEnableMobileNotifications = async () => {
     const result = await requestMobileNotificationPermission();
@@ -435,19 +422,8 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
           ))}
         </div>
 
-        {/* Search & Specific Day Filter */}
-        <div className="flex flex-col sm:flex-row items-center gap-2.5">
-          <div className="relative w-full sm:w-52">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#78716C] dark:text-[#9BB5AF]" />
-            <input
-              type="text"
-              placeholder="Search SKU, customer..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] text-xs text-[#1C1917] dark:text-[#FAF6EC] focus:border-[#DFBD76] outline-none"
-            />
-          </div>
-
+        {/* Specific Day Filter */}
+        <div className="flex items-center gap-2.5">
           <div className="w-full sm:w-48 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38]">
             <CalendarIcon className="w-3.5 h-3.5 text-[#DFBD76] flex-shrink-0" />
             <DatePicker

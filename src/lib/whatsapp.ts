@@ -1,6 +1,5 @@
 import { Booking } from '@/types';
 import { APP_CONFIG } from '@/constants';
-import { shareInvoicePdf, downloadInvoicePdf } from '@/lib/pdf';
 
 /**
  * Normalizes Indian and international phone numbers for WhatsApp wa.me links.
@@ -30,7 +29,6 @@ export function generateBookingInvoiceWhatsAppMessage(
   booking: Booking,
   options?: { multipleBookings?: Booking[] }
 ): string {
-  const invoiceNumber = `INV-${booking.bookingNumber.replace('BK-', '')}`;
   const isMultiple = Boolean(options?.multipleBookings && options.multipleBookings.length > 1);
 
   const outfitLines = isMultiple
@@ -140,10 +138,8 @@ export function getWhatsAppInvoiceUrl(
 }
 
 /**
- * Sends the invoice in PDF format:
- * 1. Automatically downloads the official luxury PDF invoice to the device.
- * 2. Directly opens WhatsApp with the full rich emoji tax invoice message prefilled
- *    (including outfit breakdown, timeline, terms, and online PDF download link).
+ * Opens WhatsApp with the full rich emoji booking confirmation / tax invoice message prefilled
+ * (including outfit breakdown, timeline, terms, and online PDF download link) without auto-downloading a PDF.
  */
 export async function sendWhatsAppInvoice(
   booking: Booking,
@@ -151,14 +147,7 @@ export async function sendWhatsAppInvoice(
 ): Promise<void> {
   if (typeof window === 'undefined') return;
 
-  // 1. Download official PDF document to device for immediate access / attachment
-  try {
-    downloadInvoicePdf(booking, options);
-  } catch (err) {
-    console.error('Failed to auto-download PDF:', err);
-  }
-
-  // 2. Open WhatsApp with direct api.whatsapp.com preserving all emojis
+  // Open WhatsApp directly via api.whatsapp.com preserving all UTF-8 emojis
   const url = getWhatsAppInvoiceUrl(booking, options);
   window.open(url, '_blank');
 }

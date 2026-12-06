@@ -143,13 +143,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
     toast.success(`Booking status updated to ${status}`);
 
     if (status === 'CONFIRMED' && target) {
-      sendWhatsAppInvoice(target);
-      toast.success(`Booking ${target.bookingNumber} confirmed! WhatsApp invoice launched for ${target.customer.name}.`, {
-        action: {
-          label: '📱 WhatsApp Invoice',
-          onClick: () => sendWhatsAppInvoice(target),
-        }
-      });
+      toast.success(`Booking ${target.bookingNumber} confirmed for ${target.customer.name}.`);
     }
 
     if (status === 'RETURNED' && target) {

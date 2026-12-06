@@ -549,37 +549,58 @@ export function BookingsList() {
               {/* Financials & Status Controls */}
               <div className="flex flex-wrap items-center gap-4 lg:justify-end border-t lg:border-t-0 pt-4 lg:pt-0 border-[#EADFC9]/60 dark:border-[#1A3E38]">
                 
-                {/* Rent & Deposit Figures (ADMIN ONLY: Financial Privacy) */}
-                {currentUser?.role === 'ADMIN' ? (
-                  <div className="text-right space-y-0.5">
-                    <div className="font-serif text-lg font-bold text-[#084C42] dark:text-[#DFBD76]">
-                      ₹{(b.rentAmount ?? 0).toLocaleString('en-IN')}
-                      <span className="text-[10px] text-[#78716C] dark:text-[#9CA3AF] font-normal ml-1">(Rent)</span>
-                    </div>
-                    <div className="text-xs text-[#78716C] dark:text-[#9CA3AF]">
-                      Deposit: ₹{(b.securityDeposit ?? 0).toLocaleString('en-IN')} ({b.depositRefundStatus})
-                    </div>
-                    {b.paymentStatus === 'PARTIAL' && (
-                      <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                        Adv: ₹{(b.advanceAmount ?? 0).toLocaleString('en-IN')} • Due: ₹{Math.max(0, b.finalTotal - (b.advanceAmount ?? 0)).toLocaleString('en-IN')}
+                {/* Effective Price (Big Font), Original Price, Discount Price & Deposit Price */}
+                {(() => {
+                  const originalPrice = Number(b.rentAmount ?? 0);
+                  const discountPrice = Number(b.discount ?? 0);
+                  const effectivePrice = Math.max(0, originalPrice - discountPrice);
+                  const depositPrice = Number(b.securityDeposit ?? 0);
+
+                  return (
+                    <div className="text-left sm:text-right space-y-1">
+                      {/* Only Effective Price in Big Font */}
+                      <div className="flex items-baseline sm:justify-end gap-1.5">
+                        <span className="font-serif text-xl sm:text-2xl font-extrabold text-[#084C42] dark:text-[#DFBD76] leading-none">
+                          ₹{effectivePrice.toLocaleString('en-IN')}
+                        </span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#9BB5AF]">
+                          Effective Price
+                        </span>
                       </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-right space-y-0.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#9CA3AF] block">
-                      Refundable Deposit
-                    </span>
-                    <span className="text-xs font-semibold text-[#1C1917] dark:text-[#FAF6EC] block">
-                      Status: {b.depositRefundStatus}
-                    </span>
-                    {b.paymentStatus === 'PARTIAL' && (
-                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 block">
-                        Due: ₹{Math.max(0, b.finalTotal - (b.advanceAmount ?? 0)).toLocaleString('en-IN')}
-                      </span>
-                    )}
-                  </div>
-                )}
+
+                      {/* Original Price, Discount Price & Deposit Price */}
+                      <div className="flex flex-wrap items-center sm:justify-end gap-x-2 gap-y-0.5 text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
+                        <span>
+                          Original:{' '}
+                          <strong className={discountPrice > 0 ? 'line-through text-stone-400 dark:text-stone-500 font-medium' : 'text-[#1C1917] dark:text-[#FAF6EC] font-semibold'}>
+                            ₹{originalPrice.toLocaleString('en-IN')}
+                          </strong>
+                        </span>
+                        <span>•</span>
+                        <span className={discountPrice > 0 ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : ''}>
+                          Discount:{' '}
+                          <strong>
+                            {discountPrice > 0 ? `-₹${discountPrice.toLocaleString('en-IN')}` : '₹0'}
+                          </strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Deposit:{' '}
+                          <strong className="text-[#1C1917] dark:text-[#FAF6EC] font-semibold">
+                            ₹{depositPrice.toLocaleString('en-IN')}
+                          </strong>{' '}
+                          <span className="text-[10px]">({b.depositRefundStatus})</span>
+                        </span>
+                      </div>
+
+                      {b.paymentStatus === 'PARTIAL' && (
+                        <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                          Adv: ₹{(b.advanceAmount ?? 0).toLocaleString('en-IN')} • Due: ₹{Math.max(0, b.finalTotal - (b.advanceAmount ?? 0)).toLocaleString('en-IN')}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Payment Status Pill / Action */}
                 <div>

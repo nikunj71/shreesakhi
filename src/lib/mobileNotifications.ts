@@ -1,6 +1,69 @@
 import { BookingScheduleNotification, getLocalTodayStr } from './bookingNotifications';
 
 const SENT_STORAGE_KEY = 'shreesakhi_sent_notifications_v1';
+export const OPEN_NOTIFICATIONS_EVENT = 'shreesakhi:open-notifications';
+
+export type NotificationDeviceType = 'mac' | 'phone' | 'desktop';
+
+export interface NotificationDeviceInfo {
+  type: NotificationDeviceType;
+  label: string;
+  enableLabel: string;
+  pushLabel: string;
+  activeBadge: string;
+  trayName: string;
+}
+
+const DEVICE_INFO_MAP: Record<NotificationDeviceType, NotificationDeviceInfo> = {
+  mac: {
+    type: 'mac',
+    label: 'Mac',
+    enableLabel: 'Enable Mac Notifications',
+    pushLabel: 'Push Alerts to Mac',
+    activeBadge: 'Mac Alerts On',
+    trayName: 'Mac Notification Center',
+  },
+  phone: {
+    type: 'phone',
+    label: 'Phone',
+    enableLabel: 'Enable Phone Notifications',
+    pushLabel: 'Push Alerts to Phone Notification Bar',
+    activeBadge: 'Phone Alerts On',
+    trayName: 'phone notification bar',
+  },
+  desktop: {
+    type: 'desktop',
+    label: 'Desktop',
+    enableLabel: 'Enable Desktop Notifications',
+    pushLabel: 'Push Alerts to Desktop',
+    activeBadge: 'Desktop Alerts On',
+    trayName: 'desktop notification tray',
+  },
+};
+
+export function detectNotificationDevice(): NotificationDeviceInfo {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return DEVICE_INFO_MAP.desktop;
+  }
+
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  const isTouchMac = platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
+  const isMobile =
+    isTouchMac ||
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+
+  if (isMobile) {
+    return DEVICE_INFO_MAP.phone;
+  }
+
+  const isMac = /Mac|Macintosh/i.test(ua) || /Mac/i.test(platform);
+  if (isMac) {
+    return DEVICE_INFO_MAP.mac;
+  }
+
+  return DEVICE_INFO_MAP.desktop;
+}
 
 export function isSystemNotificationSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
@@ -24,15 +87,67 @@ export async function registerNotificationServiceWorker(): Promise<ServiceWorker
   }
 }
 
+async function getActiveServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return null;
+  }
+  try {
+    const existing = (await navigator.serviceWorker.getRegistration('/sw.js')) || (await registerNotificationServiceWorker());
+    if (existing?.active) {
+      return existing;
+    }
+
+    const readyReg = await Promise.race<ServiceWorkerRegistration | null>([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(null), 2000)),
+    ]);
+    return readyReg?.active ? readyReg : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function requestMobileNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
   if (!isSystemNotificationSupported()) return 'unsupported';
-  await registerNotificationServiceWorker();
+  const device = detectNotificationDevice();
+  if (device.type === 'phone') {
+    await registerNotificationServiceWorker();
+  }
   const permission = await Notification.requestPermission();
   return permission;
 }
 
+function showViaWindowNotification(
+  title: string,
+  options: NotificationOptions
+): boolean {
+  const notification = new Notification(title, options);
+  notification.onclick = () => {
+    if (typeof window !== 'undefined') {
+      window.focus();
+      window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_EVENT));
+    }
+    notification.close();
+  };
+  return true;
+}
+
+async function showViaServiceWorker(
+  title: string,
+  options: NotificationOptions
+): Promise<boolean> {
+  const reg = await getActiveServiceWorkerRegistration();
+  if (reg && 'showNotification' in reg) {
+    await reg.showNotification(title, options);
+    return true;
+  }
+  return false;
+}
+
 /**
- * Displays a native OS / Mobile tray notification (via ServiceWorker on Android/PWA, with Notification API fallback).
+ * Displays a native notification tailored to the current device:
+ * - On Mac / Desktop: uses the native Window Notification API first (macOS Notification Center), falling back to ServiceWorker.
+ * - On Phone (Android / iOS PWA): uses an active ServiceWorker registration first so alerts appear in the mobile tray, falling back to Window Notification.
  */
 export async function showNativeNotification(
   title: string,
@@ -43,6 +158,7 @@ export async function showNativeNotification(
     return false;
   }
 
+  const device = detectNotificationDevice();
   const options: NotificationOptions = {
     body,
     icon: '/logo-crest.png',
@@ -52,17 +168,20 @@ export async function showNativeNotification(
   };
 
   try {
-    if ('serviceWorker' in navigator) {
-      const reg = (await navigator.serviceWorker.getRegistration('/sw.js')) || (await registerNotificationServiceWorker());
-      if (reg && 'showNotification' in reg) {
-        await reg.showNotification(title, options);
+    if (device.type === 'phone') {
+      if (await showViaServiceWorker(title, options)) {
         return true;
       }
+      return showViaWindowNotification(title, options);
     }
-    new Notification(title, options);
-    return true;
+
+    try {
+      return showViaWindowNotification(title, options);
+    } catch {
+      return await showViaServiceWorker(title, options);
+    }
   } catch (err) {
-    console.warn('Native notification failed:', err);
+    console.warn(`Native notification failed on ${device.label}:`, err);
     return false;
   }
 }
@@ -93,8 +212,8 @@ function saveSentTagsForToday(todayKey: string, tags: Set<string>) {
 }
 
 /**
- * Sends today's & overdue pickup/return notifications to the device notification bar.
- * When `force` is false, avoids duplicate notifications for the same alert on the same day.
+ * Sends today's & overdue pickup/return notifications to the current device (Mac or Phone).
+ * When `force` is false, avoids duplicate notifications for the same alert on the same day per device.
  */
 export async function pushDueAlertsToDevice(
   notifications: BookingScheduleNotification[],
@@ -107,7 +226,7 @@ export async function pushDueAlertsToDevice(
   const todayKey = getLocalTodayStr();
   const sentTags = options.force ? new Set<string>() : getSentTagsForToday(todayKey);
 
-  // Send Today & Overdue alerts (and Tomorrow if none today when forced)
+  // Send Today & Overdue alerts (and upcoming when forced if none today)
   const urgentAlerts = notifications.filter(
     (n) => n.urgency === 'overdue' || n.urgency === 'today'
   );

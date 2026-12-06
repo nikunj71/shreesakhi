@@ -21,7 +21,8 @@ import {
   Sparkles,
   ShieldCheck,
   Database,
-  Bell
+  Bell,
+  Trash2
 } from 'lucide-react';
 import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 import { toast } from 'sonner';
@@ -31,9 +32,16 @@ interface AdminSidebarProps {
   setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications') => void;
   onOpenAddModal: () => void;
   onOpenBackupModal?: () => void;
+  onOpenClearDbModal?: () => void;
 }
 
-export function AdminSidebar({ activeTab, setActiveTab, onOpenAddModal, onOpenBackupModal }: AdminSidebarProps) {
+export function AdminSidebar({
+  activeTab,
+  setActiveTab,
+  onOpenAddModal,
+  onOpenBackupModal,
+  onOpenClearDbModal,
+}: AdminSidebarProps) {
   const dispatch = useAppDispatch();
   const { currentUser, theme } = useAppSelector((state) => state.auth);
   const cholis = useAppSelector((state) => state.cholis.items);
@@ -188,6 +196,19 @@ export function AdminSidebar({ activeTab, setActiveTab, onOpenAddModal, onOpenBa
           <Database className="w-4 h-4" />
           <span>Excel Backup & Restore</span>
         </button>
+
+        {/* Clear All Database Records Button (Keep Admin Only) */}
+        {onOpenClearDbModal && (
+          <button
+            type="button"
+            onClick={onOpenClearDbModal}
+            title="Delete all cholis, bookings, and staff accounts from DB (keeps only Admin)"
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-xs font-semibold bg-red-50/80 dark:bg-red-950/30 hover:bg-red-100/90 dark:hover:bg-red-950/60 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 transition-all cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4 flex-shrink-0" />
+            <span>Clear All DB Data</span>
+          </button>
+        )}
       </div>
 
       {/* Footer Controls */}

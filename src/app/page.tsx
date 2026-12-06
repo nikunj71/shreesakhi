@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { toggleTheme, logoutUser, openAuthModal } from '@/store/authSlice';
+import { toggleTheme, logoutUser, openAuthModal, fetchUsersApi } from '@/store/authSlice';
 import { fetchCholis } from '@/store/choliSlice';
 import { fetchBookings } from '@/store/bookingSlice';
+import { saveStoredCholis, saveStoredBookings } from '@/lib/storage';
 import { Navbar } from '@/components/layout/Navbar';
 import { AdminSidebar } from '@/components/layout/AdminSidebar';
 import { MobileHeader } from '@/components/layout/MobileHeader';
@@ -23,7 +24,11 @@ import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { BoutiquePageLoader } from '@/components/common/BoutiqueLoader';
 import { Sun, Moon, LogOut, User as UserIcon, ChevronDown, Bell } from 'lucide-react';
 import { buildScheduleNotifications } from '@/lib/bookingNotifications';
-import { pushDueAlertsToDevice, registerNotificationServiceWorker } from '@/lib/mobileNotifications';
+import {
+  OPEN_NOTIFICATIONS_EVENT,
+  pushDueAlertsToDevice,
+  registerNotificationServiceWorker,
+} from '@/lib/mobileNotifications';
 import { toast } from 'sonner';
 
 export default function Home() {
@@ -35,6 +40,8 @@ export default function Home() {
   const [bookingSearchTarget, setBookingSearchTarget] = useState<string | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isClearDbModalOpen, setIsClearDbModalOpen] = useState(false);
+  const [isClearingDb, setIsClearingDb] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -76,9 +83,14 @@ export default function Home() {
         setActiveTab('notifications');
       }
     };
+    const handleOpenNotificationsEvent = () => {
+      setActiveTab('notifications');
+    };
     navigator.serviceWorker?.addEventListener('message', handleSwMessage);
+    window.addEventListener(OPEN_NOTIFICATIONS_EVENT, handleOpenNotificationsEvent);
     return () => {
       navigator.serviceWorker?.removeEventListener('message', handleSwMessage);
+      window.removeEventListener(OPEN_NOTIFICATIONS_EVENT, handleOpenNotificationsEvent);
     };
   }, [currentUser]);
 
@@ -122,6 +134,46 @@ export default function Home() {
     setActiveTab('bookings');
   };
 
+  const handleConfirmClearDb = async () => {
+    if (!isAdmin || !currentUser) return;
+    setIsClearingDb(true);
+    try {
+      const res = await fetch('/api/admin/clear-db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          adminId: currentUser.id,
+          adminEmail: currentUser.email,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to clear database records');
+      }
+
+      saveStoredCholis([]);
+      saveStoredBookings([]);
+      setCalendarTargetCholi(null);
+      setBookingSearchTarget(null);
+
+      await Promise.all([
+        dispatch(fetchCholis(currentUser.role)),
+        dispatch(fetchBookings()),
+        dispatch(fetchUsersApi()),
+      ]);
+
+      setIsClearDbModalOpen(false);
+      toast.success(
+        `Cleared ${data.deleted?.cholis ?? 0} cholis, ${data.deleted?.bookings ?? 0} bookings, and ${data.deleted?.users ?? 0} non-admin user(s). Only Admin retained.`
+      );
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to clear database records';
+      toast.error(message);
+    } finally {
+      setIsClearingDb(false);
+    }
+  };
+
   // Show luxury boutique loader until client hydration completes
   if (!mounted) {
     return <BoutiquePageLoader message="Opening Shree Sakhi Choli Vault..." />;
@@ -137,6 +189,7 @@ export default function Home() {
           setActiveTab={setActiveTab}
           onOpenAddModal={() => setIsAddModalOpen(true)}
           onOpenBackupModal={() => setIsBackupModalOpen(true)}
+          onOpenClearDbModal={() => setIsClearDbModalOpen(true)}
         />
 
         {/* Main Content Area */}
@@ -352,6 +405,29 @@ export default function Home() {
           description={`Are you sure you want to sign out from the boutique management suite as ${currentUser?.name || 'Boutique Owner'}?`}
           confirmText="Yes, Sign Out"
           cancelText="Cancel"
+        />
+        <ConfirmationModal
+          isOpen={isClearDbModalOpen}
+          onClose={() => {
+            if (!isClearingDb) setIsClearDbModalOpen(false);
+          }}
+          onConfirm={handleConfirmClearDb}
+          type="danger"
+          isLoading={isClearingDb}
+          title="Clear All Database Records?"
+          description="This will permanently delete every Choli inventory record, Booking record, and non-Admin Staff user from the active database. Only Admin account(s) will remain."
+          confirmText="Yes, Clear All Data"
+          cancelText="Cancel"
+          itemPreview={{
+            title: 'Active Database Wipe',
+            subtitle: 'Only Admin user accounts will be kept',
+            badge: 'ADMIN ONLY KEPT',
+            details: [
+              { label: 'Cholis', value: `${cholis.length}` },
+              { label: 'Bookings', value: `${bookings.length}` },
+              { label: 'Staff Accounts', value: 'Removed' },
+            ],
+          }}
         />
       </div>
     );

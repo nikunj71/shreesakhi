@@ -14,6 +14,7 @@ import {
   getLocalTodayStr,
 } from '@/lib/bookingNotifications';
 import {
+  detectNotificationDevice,
   getSystemNotificationPermission,
   pushDueAlertsToDevice,
   registerNotificationServiceWorker,
@@ -33,6 +34,7 @@ import {
   CheckCircle2,
   Clock,
   Smartphone,
+  Monitor,
   Sparkles,
   Send,
   X,
@@ -63,6 +65,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
   const [filterTab, setFilterTab] = useState<FilterTab>('TODAY');
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
+  const deviceInfo = useMemo(() => detectNotificationDevice(), []);
   const [isSendingMobile, setIsSendingMobile] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<BookingScheduleNotification | null>(null);
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
@@ -140,19 +143,23 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
     setPermission(result);
 
     if (result === 'granted') {
-      toast.success('Mobile notifications enabled! Alerts will now appear in your notification bar.');
+      toast.success(`${deviceInfo.label} notifications enabled! Alerts will now appear in your ${deviceInfo.trayName}.`);
       const sent = await pushDueAlertsToDevice(allNotifications, { force: true });
       if (sent === 0) {
         await showNativeNotification(
           'ShreeSakhi Alerts Active',
-          'You will now receive daily choli pickup and return notifications on this device.',
+          `You will now receive daily choli pickup and return notifications on this ${deviceInfo.label}.`,
           `shreesakhi-welcome-${Date.now()}`
         );
       }
     } else if (result === 'denied') {
-      toast.error('Notifications blocked in browser settings. Please allow notifications for this site to receive mobile alerts.');
+      toast.error(`Notifications blocked in browser settings. Please allow notifications for this site to receive ${deviceInfo.label} alerts.`);
     } else if (result === 'unsupported') {
-      toast.warning('System notifications are not supported in this browser. On iPhone/iPad, tap Share -> Add to Home Screen first.');
+      toast.warning(
+        deviceInfo.type === 'phone'
+          ? 'System notifications are not supported in this browser. On iPhone/iPad, tap Share -> Add to Home Screen first.'
+          : 'System notifications require HTTPS or localhost and browser notification support.'
+      );
     }
   };
 
@@ -171,7 +178,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
           'No pending pickups or returns scheduled right now.',
           `shreesakhi-empty-${Date.now()}`
         );
-        toast.info('Sent status notification to device notification tray.');
+        toast.info(`Sent status notification to ${deviceInfo.trayName}.`);
         return;
       }
 
@@ -186,9 +193,9 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
       }
 
       if (count > 0) {
-        toast.success(`Sent ${count} pickup/return notification${count > 1 ? 's' : ''} to your phone notification bar!`);
+        toast.success(`Sent ${count} pickup/return notification${count > 1 ? 's' : ''} to your ${deviceInfo.trayName}!`);
       } else {
-        toast.warning('Could not send system notification. Please check browser notification permissions.');
+        toast.warning(`Could not send ${deviceInfo.label} notification. Please check browser & system notification permissions.`);
       }
     } finally {
       setIsSendingMobile(false);
@@ -286,7 +293,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
           </div>
         </div>
 
-        {/* Mobile Device Notification Controls */}
+        {/* Device-Specific Native Notification Controls (Mac / Phone / Desktop) */}
         <div className="flex flex-wrap items-center gap-2.5">
           {permission === 'granted' ? (
             <button
@@ -296,7 +303,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
               className="py-2.5 px-4 rounded-2xl text-xs font-bold bg-gradient-to-r from-[#084C42] to-[#0D6357] text-[#FAF6EC] border border-[#DFBD76]/50 shadow-md flex items-center gap-2 hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5 text-[#DFBD76]" />
-              <span>{isSendingMobile ? 'Sending...' : 'Push Alerts to Mobile Notification Bar'}</span>
+              <span>{isSendingMobile ? 'Sending...' : deviceInfo.pushLabel}</span>
             </button>
           ) : (
             <button
@@ -304,15 +311,19 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
               onClick={handleEnableMobileNotifications}
               className="py-2.5 px-4 rounded-2xl text-xs font-bold bg-gradient-to-r from-[#084C42] to-[#0D6357] text-[#FAF6EC] border border-[#DFBD76]/50 shadow-md flex items-center gap-2 hover:opacity-95 active:scale-95 transition-all cursor-pointer"
             >
-              <Smartphone className="w-4 h-4 text-[#DFBD76]" />
-              <span>Enable Mobile Phone Notifications</span>
+              {deviceInfo.type === 'phone' ? (
+                <Smartphone className="w-4 h-4 text-[#DFBD76]" />
+              ) : (
+                <Monitor className="w-4 h-4 text-[#DFBD76]" />
+              )}
+              <span>{deviceInfo.enableLabel}</span>
             </button>
           )}
 
           {permission === 'granted' && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Phone Alerts On</span>
+              <span>{deviceInfo.activeBadge}</span>
             </span>
           )}
         </div>

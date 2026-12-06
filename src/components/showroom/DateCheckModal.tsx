@@ -63,7 +63,7 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
   // Check if choli is booked on `checkDate`
   // An outfit is booked if checkDate falls between pickupDate and returnExpectedDate
   const conflictingBooking = bookings.find((b) => {
-    if (b.status === 'CANCELLED' || b.choliId !== choli._id) return false;
+    if (b.status === 'CANCELLED' || b.status === 'RETURNED' || b.choliId !== choli._id) return false;
     return checkDate >= b.pickupDate && checkDate <= b.returnExpectedDate;
   });
 
@@ -71,7 +71,7 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
 
   // Find all future bookings for this choli to show a schedule list
   const futureBookings = bookings
-    .filter((b) => b.choliId === choli._id && b.status !== 'CANCELLED')
+    .filter((b) => b.choliId === choli._id && b.status !== 'CANCELLED' && b.status !== 'RETURNED')
     .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate));
 
   const handleBookNow = () => {

@@ -123,7 +123,7 @@ export function ShowroomGallery({ onCheckCalendar, onSwitchToTable, onOpenAddMod
     if (choli?.status === 'AT_DRY_CLEANER' || choli?.status === 'IN_ALTERATION' || choli?.status === 'RETIRED') return false;
     if (!date) return true;
     const overlap = bookings.find((b) => {
-      if (b.status === 'CANCELLED' || b.choliId !== choliId) return false;
+      if (b.status === 'CANCELLED' || b.status === 'RETURNED' || b.choliId !== choliId) return false;
       return date >= b.pickupDate && date <= b.returnExpectedDate;
     });
     return !overlap;

@@ -52,6 +52,7 @@ import { toast } from 'sonner';
 import { OutfitPhotoCarousel } from '@/components/showroom/OutfitPhotoCarousel';
 import { CholiGridSkeleton, AdminTableSkeleton } from '@/components/common/BoutiqueLoader';
 import { openInstagram } from '@/lib/instagram';
+import { getLocalTodayStr } from '@/lib/bookingNotifications';
 import { AddCholiModal } from '@/components/admin/AddCholiModal';
 
 interface AdminCholiTableProps {
@@ -271,10 +272,13 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
     setModalTouchStartY(null);
   };
 
-  // Helper to check SKU availability for a specific date or today
+  // Helper to check SKU availability for a specific date or live pickup state
   const getCholiAvailability = (choli: Choli, targetDate?: string) => {
     const choliBookings = bookings.filter(
-      (b) => (b.choliId === choli._id || b.choliSku.toLowerCase() === choli.sku.toLowerCase()) && b.status !== 'CANCELLED'
+      (b) =>
+        (b.choliId === choli._id || b.choliSku.toLowerCase() === choli.sku.toLowerCase()) &&
+        b.status !== 'CANCELLED' &&
+        b.status !== 'RETURNED'
     );
 
     if (targetDate) {
@@ -291,11 +295,12 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
       };
     }
 
-    const today = new Date().toISOString().split('T')[0];
-    const currentRental = choliBookings.find(
-      (b) => today >= b.pickupDate && today <= b.returnExpectedDate
+    const today = getLocalTodayStr();
+    // Only show "Currently Rented" when the booking has actually been picked up (and not yet returned)
+    const currentRental = choliBookings.find((b) => b.status === 'PICKED_UP');
+    const upcoming = choliBookings.filter(
+      (b) => b.status === 'CONFIRMED' && b.returnExpectedDate >= today
     );
-    const upcoming = choliBookings.filter((b) => b.returnExpectedDate >= today);
 
     return {
       isAvailable: !currentRental,

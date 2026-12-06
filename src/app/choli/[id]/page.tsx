@@ -248,7 +248,7 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
   // Check date availability
   const conflictingBooking = checkEventDate 
     ? bookings.find((b) => {
-        if (b.status === 'CANCELLED' || b.choliId !== choli._id) return false;
+        if (b.status === 'CANCELLED' || b.status === 'RETURNED' || b.choliId !== choli._id) return false;
         return checkEventDate >= b.pickupDate && checkEventDate <= b.returnExpectedDate;
       })
     : null;

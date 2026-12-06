@@ -19,7 +19,6 @@ import {
   Clock,
   BarChart3,
   PieChart as PieChartIcon,
-  CreditCard,
   QrCode,
   Banknote,
   RotateCcw,
@@ -28,7 +27,14 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AnalyticsSkeleton } from '@/components/common/BoutiqueLoader';
-import { summarizeBookingsByMonth } from '@/lib/bookingAnalytics';
+import {
+  summarizeBookingsByMonth,
+  getBookingCollectedRent,
+  getBookingPendingRent,
+  buildCholiRentStatsLookup,
+  getBookingMonthKey,
+  formatMonthKeyLabel,
+} from '@/lib/bookingAnalytics';
 import { Tag, ClipboardList, X } from 'lucide-react';
 
 export function AnalyticsDashboard() {
@@ -74,40 +80,66 @@ export function AnalyticsDashboard() {
     return <AnalyticsSkeleton />;
   }
 
-  // Calculate rent earned directly from bookings to ensure 100% synchronization with database
-  const bookingRentCollected = useMemo(() => {
-    return bookings
-      .filter((b) => b.status !== 'CANCELLED')
-      .reduce((acc, b) => {
-        if (b.paymentStatus === 'CLEARED') return acc + Number(b.rentAmount || 0);
-        if (b.paymentStatus === 'PARTIAL') return acc + Math.min(Number(b.rentAmount || 0), Number(b.advanceAmount || 0));
-        return acc;
-      }, 0);
+  // Calculate rent received & pending rent directly from active bookings (net of discount)
+  const { bookingRentCollected, totalPendingRent, pendingRentOrdersCount } = useMemo(() => {
+    let collected = 0;
+    let pending = 0;
+    let pendingCount = 0;
+
+    bookings.forEach((b) => {
+      if (b.status === 'CANCELLED') return;
+      collected += getBookingCollectedRent(b);
+      const p = getBookingPendingRent(b);
+      if (p > 0) {
+        pending += p;
+        pendingCount += 1;
+      }
+    });
+
+    return {
+      bookingRentCollected: collected,
+      totalPendingRent: pending,
+      pendingRentOrdersCount: pendingCount,
+    };
   }, [bookings]);
 
-  const choliRentReported = useMemo(() => {
-    return cholis.reduce((acc, c) => acc + Number(c.totalEarnedFromRent || 0), 0);
-  }, [cholis]);
+  // Live collected & pending rent per choli computed directly from active bookings
+  const getCholiRentStats = useMemo(
+    () => buildCholiRentStatsLookup(bookings, cholis),
+    [bookings, cholis]
+  );
+
+  const getCholiLiveEarned = useMemo(
+    () => (c: { _id: string; sku: string }) => getCholiRentStats(c).collected,
+    [getCholiRentStats]
+  );
 
   // Overall Financial Calculations (100% dynamic from actual database records)
   const totalCapitalInvested = useMemo(() => {
     return cholis.reduce((acc, c) => acc + Number(c.totalCosting || 0), 0);
   }, [cholis]);
 
-  // Rent earned is max of choli aggregated field or booking line items
-  const totalRentEarned = Math.max(choliRentReported, bookingRentCollected);
+  // Total rent actually received & total booking rent (received + pending)
+  const totalRentEarned = bookingRentCollected;
+  const totalBookingRent = bookingRentCollected + totalPendingRent;
 
   const totalPureProfit = useMemo(() => {
     return cholis.reduce((acc, c) => {
-      const earned = Number(c.totalEarnedFromRent || 0);
+      const earned = getCholiLiveEarned(c);
       const cost = Number(c.totalCosting || 0);
-      return acc + Math.max(0, earned - cost);
+      return cost > 0 ? acc + Math.max(0, earned - cost) : acc + earned;
     }, 0);
-  }, [cholis]);
+  }, [cholis, getCholiLiveEarned]);
 
   const totalRemainingCapital = Math.max(0, totalCapitalInvested - totalRentEarned);
-  const overallBreakEvenPercent = totalCapitalInvested > 0 
-    ? Math.min(100, Math.round((totalRentEarned / totalCapitalInvested) * 100)) 
+  const rawBreakEvenPercent = totalCapitalInvested > 0
+    ? Math.min(100, (totalRentEarned / totalCapitalInvested) * 100)
+    : 0;
+  const overallBreakEvenPercent = rawBreakEvenPercent > 0 && rawBreakEvenPercent < 1
+    ? Number(rawBreakEvenPercent.toFixed(1))
+    : Math.round(rawBreakEvenPercent);
+  const progressBarWidth = totalRentEarned > 0 && totalCapitalInvested > 0
+    ? Math.max(1.5, overallBreakEvenPercent)
     : 0;
 
   // Active bookings and returns
@@ -119,60 +151,66 @@ export function AnalyticsDashboard() {
     .filter((b) => b.status === 'PICKED_UP')
     .reduce((acc, b) => acc + Number(b.securityDeposit || 0), 0);
 
-  // Top Performing Cholis based on actual rent earned
+  // Top Performing Cholis based on live collected rent
   const topCholis = useMemo(() => {
     return [...cholis]
-      .sort((a, b) => Number(b.totalEarnedFromRent || 0) - Number(a.totalEarnedFromRent || 0))
+      .map((c) => {
+        const stats = getCholiRentStats(c);
+        return { ...c, liveEarned: stats.collected, livePending: stats.pending };
+      })
+      .sort((a, b) => b.liveEarned - a.liveEarned || b.livePending - a.livePending)
       .slice(0, 5);
-  }, [cholis]);
+  }, [cholis, getCholiRentStats]);
 
   // Inventory Breakeven Statistics
-  const breakEvenOutfitsCount = cholis.filter((c) => c.isBreakEvenReached).length;
-  const inRecoveryOutfitsCount = cholis.filter((c) => !c.isBreakEvenReached).length;
-  const avgYieldPerOutfit = cholis.length > 0 ? Math.round(totalRentEarned / cholis.length) : 0;
+  const breakEvenOutfitsCount = cholis.filter(
+    (c) => Number(c.totalCosting || 0) > 0 && getCholiLiveEarned(c) >= Number(c.totalCosting || 0)
+  ).length;
+  const inRecoveryOutfitsCount = cholis.length - breakEvenOutfitsCount;
+  const availableOutfitsCount = cholis.filter((c) => c.status === 'AVAILABLE').length;
+  const maintenanceOutfitsCount = cholis.filter(
+    (c) => c.status === 'AT_DRY_CLEANER' || c.status === 'IN_ALTERATION'
+  ).length;
 
-  // DYNAMIC MONTHLY STATS COMPUTATION: Group actual bookings by month
+  // DYNAMIC MONTHLY STATS COMPUTATION: Group actual bookings by month (Received + Pending Rent)
   const monthlyStats = useMemo(() => {
-    const monthMap = new Map<string, { label: string; rentals: number; revenue: number }>();
+    const monthMap = new Map<
+      string,
+      { label: string; rentals: number; revenue: number; pendingRevenue: number }
+    >();
 
     // Seed the last 6 calendar months in chronological order
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const monthShort = d.toLocaleDateString('en-US', { month: 'short' });
-      const yearShort = String(d.getFullYear()).slice(-2);
-      monthMap.set(key, { label: `${monthShort} '${yearShort}`, rentals: 0, revenue: 0 });
+      monthMap.set(key, {
+        label: formatMonthKeyLabel(key, 'short'),
+        rentals: 0,
+        revenue: 0,
+        pendingRevenue: 0,
+      });
     }
 
-    // Populate with actual bookings from the database
+    // Populate with actual active bookings from the database
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
-      const dateStr = b.pickupDate || b.createdAt;
-      if (!dateStr) return;
-
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return;
-
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const monthShort = d.toLocaleDateString('en-US', { month: 'short' });
-      const yearShort = String(d.getFullYear()).slice(-2);
+      const key = getBookingMonthKey(b);
+      if (!key) return;
 
       if (!monthMap.has(key)) {
-        monthMap.set(key, { label: `${monthShort} '${yearShort}`, rentals: 0, revenue: 0 });
+        monthMap.set(key, {
+          label: formatMonthKeyLabel(key, 'short'),
+          rentals: 0,
+          revenue: 0,
+          pendingRevenue: 0,
+        });
       }
 
       const item = monthMap.get(key)!;
       item.rentals += 1;
-
-      const rent = Number(b.rentAmount || 0);
-      const advance = Number(b.advanceAmount || 0);
-
-      if (b.paymentStatus === 'CLEARED') {
-        item.revenue += rent;
-      } else if (b.paymentStatus === 'PARTIAL') {
-        item.revenue += Math.min(rent, advance);
-      }
+      item.revenue += getBookingCollectedRent(b);
+      item.pendingRevenue += getBookingPendingRent(b);
     });
 
     const sortedKeys = Array.from(monthMap.keys()).sort();
@@ -180,6 +218,7 @@ export function AnalyticsDashboard() {
       month: monthMap.get(key)!.label,
       rentals: monthMap.get(key)!.rentals,
       revenue: monthMap.get(key)!.revenue,
+      pendingRevenue: monthMap.get(key)!.pendingRevenue,
       label: monthMap.get(key)!.label,
     }));
   }, [bookings]);
@@ -200,7 +239,7 @@ export function AnalyticsDashboard() {
       const cat = c.category || 'Bridal';
       if (!cats[cat]) cats[cat] = { count: 0, revenue: 0 };
       cats[cat].count += 1;
-      cats[cat].revenue += Number(c.totalEarnedFromRent || 0);
+      cats[cat].revenue += getCholiLiveEarned(c);
     });
 
     const colors: Record<string, string> = {
@@ -247,14 +286,11 @@ export function AnalyticsDashboard() {
     const modes: Record<string, { count: number; total: number }> = {
       UPI: { count: 0, total: 0 },
       CASH: { count: 0, total: 0 },
-      CARD: { count: 0, total: 0 },
-      BANK_TRANSFER: { count: 0, total: 0 },
     };
 
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
-      const mode = b.paymentMode || 'UPI';
-      if (!modes[mode]) modes[mode] = { count: 0, total: 0 };
+      const mode = b.paymentMode === 'CASH' ? 'CASH' : 'UPI';
       modes[mode].count += 1;
       modes[mode].total += Number(b.finalTotal || b.rentAmount || 0);
     });
@@ -269,9 +305,9 @@ export function AnalyticsDashboard() {
       sku: c.sku || 'SKU',
       name: c.name,
       invested: Number(c.totalCosting || 0),
-      recovered: Number(c.totalEarnedFromRent || 0),
+      recovered: getCholiLiveEarned(c),
     }));
-  }, [cholis]);
+  }, [cholis, getCholiLiveEarned]);
 
   const handleExport = () => {
     exportBoutiqueDataToExcel(bookings, cholis, currentUser?.role);
@@ -373,15 +409,48 @@ export function AnalyticsDashboard() {
           </p>
         </div>
 
-        {/* Total Rent Cleared */}
+        {/* Total Rent Collected, Total Booking Rent & Pending Rent */}
         <div className="bg-white dark:bg-[#072622] p-5 rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-sm space-y-2">
           <div className="flex items-center justify-between text-[#78716C] dark:text-[#9CA3AF]">
             <span className="text-xs font-semibold uppercase tracking-wider">Rent Collected</span>
             <TrendingUp className="w-4 h-4 text-[#15803D]" />
           </div>
-          <p className="font-serif text-2xl sm:text-3xl font-bold text-[#15803D] dark:text-[#22C55E]">
-            ₹{(totalRentEarned ?? 0).toLocaleString('en-IN')}
-          </p>
+          <div className="flex items-baseline gap-1.5">
+            <p className="font-serif text-2xl sm:text-3xl font-bold text-[#15803D] dark:text-[#22C55E]">
+              ₹{(totalRentEarned ?? 0).toLocaleString('en-IN')}
+            </p>
+            <span className="text-[10px] font-semibold text-[#78716C] dark:text-[#9CA3AF]">
+              Received
+            </span>
+          </div>
+
+          <div className="space-y-1 p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/80 dark:border-[#1A3E38] text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#78716C] dark:text-[#9BB5AF]">
+                Total Rent (Bookings)
+              </span>
+              <span className="font-bold text-[#1C1917] dark:text-[#FAF6EC]">
+                ₹{(totalBookingRent ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                Rent Received
+              </span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                ₹{(totalRentEarned ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-[#EADFC9]/60 dark:border-[#1A3E38]">
+              <span className="font-semibold text-amber-800 dark:text-amber-300">
+                Pending Rent ({pendingRentOrdersCount})
+              </span>
+              <span className="font-bold text-amber-700 dark:text-amber-400">
+                ₹{(totalPendingRent ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+
           <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
             {overallBreakEvenPercent}% of total capital recovered
           </p>
@@ -425,7 +494,7 @@ export function AnalyticsDashboard() {
               Total Atelier Capital Cost Recovery Progress
             </h3>
             <p className="text-xs text-[#78716C] dark:text-[#9CA3AF]">
-              Live calculation deducting all cleared customer rent payments from initial acquisition expenses.
+              Live calculation comparing received rent payments against total choli purchase costing.
             </p>
           </div>
           <div className="text-right">
@@ -438,15 +507,27 @@ export function AnalyticsDashboard() {
         <div className="w-full bg-[#EADFC9]/60 dark:bg-[#041A17] h-4 rounded-full overflow-hidden border border-transparent dark:border-[#1A3E38]">
           <div
             className="h-full bg-gradient-to-r from-[#084C42] via-[#DFBD76] to-[#15803D] rounded-full transition-all duration-1000"
-            style={{ width: `${overallBreakEvenPercent}%` }}
+            style={{ width: `${progressBarWidth}%` }}
           />
         </div>
 
-        <div className="flex justify-between items-center text-xs text-[#78716C] dark:text-[#9CA3AF] pt-1">
-          <span>₹0</span>
-          <span>Pending Recovery: <strong className="text-[#1C1917] dark:text-[#FAF6EC]">₹{(totalRemainingCapital ?? 0).toLocaleString('en-IN')}</strong></span>
-          <span>Target: ₹{(totalCapitalInvested ?? 0).toLocaleString('en-IN')}</span>
+        <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-[#78716C] dark:text-[#9CA3AF] pt-1">
+          <span>
+            Recovered: <strong className="text-[#15803D] dark:text-[#22C55E]">₹{(totalRentEarned ?? 0).toLocaleString('en-IN')}</strong>
+          </span>
+          <span>
+            Pending Recovery: <strong className="text-[#1C1917] dark:text-[#FAF6EC]">₹{(totalRemainingCapital ?? 0).toLocaleString('en-IN')}</strong>
+          </span>
+          <span>
+            Target: <strong className="text-[#084C42] dark:text-[#DFBD76]">₹{(totalCapitalInvested ?? 0).toLocaleString('en-IN')}</strong>
+          </span>
         </div>
+
+        {totalCapitalInvested === 0 && cholis.length > 0 && (
+          <p className="text-[11px] text-amber-700 dark:text-amber-400 italic">
+            Note: Purchase/stitching cost is ₹0 across cataloged outfits. Edit cholis in Inventory to set Purchase Cost for ROI tracking.
+          </p>
+        )}
       </div>
 
       {/* Row 3: INTERACTIVE CHARTS COMPUTED 100% FROM ACTUAL ATELIER DATA */}
@@ -530,8 +611,16 @@ export function AnalyticsDashboard() {
                   monthlyMetric === 'revenue' ? [
                     {
                       data: monthlyStats.map((d) => d.revenue),
-                      label: 'Gross Rental Revenue (₹)',
-                      color: '#084C42',
+                      label: 'Received Rent (₹)',
+                      color: '#15803D',
+                      stack: 'rent',
+                      valueFormatter: (v: number | null) => v ? `₹${v.toLocaleString('en-IN')}` : '₹0',
+                    },
+                    {
+                      data: monthlyStats.map((d) => d.pendingRevenue),
+                      label: 'Pending Rent (₹)',
+                      color: '#F59E0B',
+                      stack: 'rent',
                       valueFormatter: (v: number | null) => v ? `₹${v.toLocaleString('en-IN')}` : '₹0',
                     },
                   ] : monthlyMetric === 'rentals' ? [
@@ -543,22 +632,30 @@ export function AnalyticsDashboard() {
                     },
                   ] : [
                     {
-                      data: monthlyStats.map((d) => Math.round(d.revenue / 1000)),
-                      label: 'Revenue (₹ Thousands)',
-                      color: '#084C42',
+                      data: monthlyStats.map((d) => Number((d.revenue / 1000).toFixed(1))),
+                      label: 'Received (₹k)',
+                      color: '#15803D',
+                      stack: 'rent',
+                      valueFormatter: (v: number | null) => v ? `₹${v}k` : '₹0',
+                    },
+                    {
+                      data: monthlyStats.map((d) => Number((d.pendingRevenue / 1000).toFixed(1))),
+                      label: 'Pending (₹k)',
+                      color: '#F59E0B',
+                      stack: 'rent',
                       valueFormatter: (v: number | null) => v ? `₹${v}k` : '₹0',
                     },
                     {
                       data: monthlyStats.map((d) => d.rentals),
                       label: 'Orders Count',
-                      color: '#DFBD76',
+                      color: '#084C42',
                       valueFormatter: (v: number | null) => v ? `${v} orders` : '0 orders',
                     },
                   ]
                 }
                 height={300}
                 margin={{ top: 20, bottom: 35, left: 65, right: 20 }}
-                borderRadius={8}
+                borderRadius={6}
                 grid={{ horizontal: true }}
                 sx={chartThemeSx}
               />
@@ -570,9 +667,13 @@ export function AnalyticsDashboard() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between text-[11px] text-[#78716C] dark:text-[#9CA3AF] pt-1 border-t border-[#EADFC9]/40 dark:border-[#1A3E38]/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78716C] dark:text-[#9CA3AF] pt-1 border-t border-[#EADFC9]/40 dark:border-[#1A3E38]/60">
             <span>Total Logged Bookings: <strong className="text-[#084C42] dark:text-[#DFBD76]">{totalCompletedBookings}</strong></span>
-            <span>Total Rental Volume: <strong className="text-[#15803D] dark:text-[#22C55E]">₹{totalRentEarned.toLocaleString('en-IN')}</strong></span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span>Received: <strong className="text-[#15803D] dark:text-[#22C55E]">₹{totalRentEarned.toLocaleString('en-IN')}</strong></span>
+              <span>Pending: <strong className="text-amber-600 dark:text-amber-400">₹{totalPendingRent.toLocaleString('en-IN')}</strong></span>
+              <span>Total: <strong className="text-[#084C42] dark:text-[#DFBD76]">₹{totalBookingRent.toLocaleString('en-IN')}</strong></span>
+            </div>
           </div>
         </div>
 
@@ -1012,7 +1113,7 @@ export function AnalyticsDashboard() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+          <div className="grid grid-cols-2 gap-3 pt-2">
             {/* UPI */}
             <div className="p-3 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/60 dark:border-[#1A3E38] space-y-1">
               <div className="flex items-center gap-1 text-xs font-bold text-[#084C42] dark:text-[#DFBD76]">
@@ -1038,34 +1139,6 @@ export function AnalyticsDashboard() {
               </p>
               <p className="text-[10px] text-[#78716C] dark:text-[#9CA3AF]">
                 {paymentModeBreakdown.CASH?.count || 0} transactions
-              </p>
-            </div>
-
-            {/* CARD */}
-            <div className="p-3 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/60 dark:border-[#1A3E38] space-y-1">
-              <div className="flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400">
-                <CreditCard className="w-3.5 h-3.5" />
-                <span>Card (POS)</span>
-              </div>
-              <p className="font-serif text-lg font-bold text-[#1C1917] dark:text-[#FAF6EC]">
-                ₹{(paymentModeBreakdown.CARD?.total || 0).toLocaleString('en-IN')}
-              </p>
-              <p className="text-[10px] text-[#78716C] dark:text-[#9CA3AF]">
-                {paymentModeBreakdown.CARD?.count || 0} transactions
-              </p>
-            </div>
-
-            {/* BANK TRANSFER */}
-            <div className="p-3 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/60 dark:border-[#1A3E38] space-y-1">
-              <div className="flex items-center gap-1 text-xs font-bold text-purple-600 dark:text-purple-400">
-                <DollarSign className="w-3.5 h-3.5" />
-                <span>NEFT / RTGS</span>
-              </div>
-              <p className="font-serif text-lg font-bold text-[#1C1917] dark:text-[#FAF6EC]">
-                ₹{(paymentModeBreakdown.BANK_TRANSFER?.total || 0).toLocaleString('en-IN')}
-              </p>
-              <p className="text-[10px] text-[#78716C] dark:text-[#9CA3AF]">
-                {paymentModeBreakdown.BANK_TRANSFER?.count || 0} transactions
               </p>
             </div>
           </div>
@@ -1155,16 +1228,19 @@ export function AnalyticsDashboard() {
               </p>
             </div>
 
-            {/* Average Rental Yield */}
+            {/* Ready on Rack & Maintenance Breakdown */}
             <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9]/60 dark:border-[#1A3E38] space-y-1">
-              <span className="text-[11px] font-semibold text-[#78716C] dark:text-[#9CA3AF] block">
-                Avg Yield / Outfit
-              </span>
+              <div className="flex items-center gap-1.5 text-xs text-[#084C42] dark:text-[#DFBD76] font-semibold">
+                <Sparkles className="w-4 h-4" />
+                <span>Ready on Rack</span>
+              </div>
               <p className="font-serif text-xl font-bold text-[#084C42] dark:text-[#DFBD76]">
-                ₹{(avgYieldPerOutfit ?? 0).toLocaleString('en-IN')}
+                {availableOutfitsCount} / {cholis.length}
               </p>
               <p className="text-[10px] text-[#78716C] dark:text-[#9CA3AF]">
-                Average return per choli
+                {maintenanceOutfitsCount > 0
+                  ? `${maintenanceOutfitsCount} in dry clean / alteration`
+                  : 'All outfits ready for booking'}
               </p>
             </div>
 
@@ -1212,14 +1288,24 @@ export function AnalyticsDashboard() {
                     className="w-10 h-12 rounded-xl object-cover flex-shrink-0 border border-[#EADFC9] dark:border-[#1A3E38]"
                   />
                   <div className="flex-1 min-w-0 text-xs">
-                    <p className="font-bold text-[#1C1917] dark:text-[#FAF6EC] truncate">
-                      {c.name}
-                    </p>
-                    <p className="text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
-                      Rent Earned: <strong className="text-[#15803D] dark:text-[#22C55E]">₹{(c.totalEarnedFromRent ?? 0).toLocaleString('en-IN')}</strong>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#084C42]/10 dark:bg-[#DFBD76]/20 text-[#084C42] dark:text-[#DFBD76]">
+                        {c.sku}
+                      </span>
+                      <p className="font-bold text-[#1C1917] dark:text-[#FAF6EC] truncate">
+                        {c.name}
+                      </p>
+                    </div>
+                    <p className="text-[11px] text-[#78716C] dark:text-[#9CA3AF] mt-0.5">
+                      Rent Collected: <strong className="text-[#15803D] dark:text-[#22C55E]">₹{(c.liveEarned ?? 0).toLocaleString('en-IN')}</strong>
+                      {c.livePending > 0 && (
+                        <span className="text-amber-600 dark:text-amber-400 font-semibold ml-2">
+                          • Pending: ₹{c.livePending.toLocaleString('en-IN')}
+                        </span>
+                      )}
                     </p>
                     <p className="text-[10px] text-[#084C42] dark:text-[#DFBD76] font-medium">
-                      {c.isBreakEvenReached ? '★ 100% Breakeven Passed' : 'In Cost Recovery'}
+                      {Number(c.totalCosting || 0) > 0 && c.liveEarned >= Number(c.totalCosting || 0) ? '★ 100% Breakeven Passed' : 'In Cost Recovery'}
                     </p>
                   </div>
                 </div>

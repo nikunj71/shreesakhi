@@ -14,21 +14,25 @@ import { ShowroomGallery } from '@/components/showroom/ShowroomGallery';
 import { BookingCalendar } from '@/components/calendar/BookingCalendar';
 import { BookingsList } from '@/components/booking/BookingsList';
 import { AnalyticsDashboard } from '@/components/admin/AnalyticsDashboard';
+import { NotificationsPage } from '@/components/notifications/NotificationsPage';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { AddCholiModal } from '@/components/admin/AddCholiModal';
 import { ExcelBackupModal } from '@/components/admin/ExcelBackupModal';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { BoutiquePageLoader } from '@/components/common/BoutiqueLoader';
-import { Sun, Moon, LogOut, User as UserIcon, ChevronDown } from 'lucide-react';
+import { Sun, Moon, LogOut, User as UserIcon, ChevronDown, Bell } from 'lucide-react';
+import { buildScheduleNotifications } from '@/lib/bookingNotifications';
+import { pushDueAlertsToDevice, registerNotificationServiceWorker } from '@/lib/mobileNotifications';
 import { toast } from 'sonner';
 
 export default function Home() {
   const dispatch = useAppDispatch();
-  const [activeTab, setActiveTab] = useState<'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory'>('showroom');
+  const [activeTab, setActiveTab] = useState<'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications'>('showroom');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [calendarTargetCholi, setCalendarTargetCholi] = useState<string | null>(null);
+  const [bookingSearchTarget, setBookingSearchTarget] = useState<string | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -38,7 +42,19 @@ export default function Home() {
   }, []);
 
   const { currentUser, theme } = useAppSelector((state) => state.auth);
+  const bookings = useAppSelector((state) => state.bookings.items);
+  const cholis = useAppSelector((state) => state.cholis.items);
   const isAdmin = currentUser?.role === 'ADMIN';
+
+  const urgentNotifications = React.useMemo(
+    () =>
+      currentUser
+        ? buildScheduleNotifications(bookings, cholis).filter(
+            (n) => n.urgency === 'today' || n.urgency === 'overdue'
+          )
+        : [],
+    [currentUser, bookings, cholis]
+  );
 
   // Load real inventory and bookings directly from MongoDB
   useEffect(() => {
@@ -46,8 +62,38 @@ export default function Home() {
     dispatch(fetchBookings());
   }, [dispatch, currentUser?.role]);
 
+  // Register Service Worker & push daily pickup/return alerts to mobile notification tray when permitted
+  useEffect(() => {
+    if (!currentUser) return;
+    registerNotificationServiceWorker();
+
+    if (typeof window !== 'undefined' && window.location.search.includes('tab=notifications')) {
+      setActiveTab('notifications');
+    }
+
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'OPEN_NOTIFICATIONS_TAB') {
+        setActiveTab('notifications');
+      }
+    };
+    navigator.serviceWorker?.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', handleSwMessage);
+    };
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser || bookings.length === 0) return;
+    const allAlerts = buildScheduleNotifications(bookings, cholis);
+    pushDueAlertsToDevice(allAlerts);
+  }, [currentUser, bookings, cholis]);
+
   // Automatically default Admin to the Inventory table view upon login
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('tab=notifications') && currentUser) {
+      setActiveTab('notifications');
+      return;
+    }
     if (isAdmin && activeTab === 'showroom') {
       setActiveTab('inventory');
     } else if (!isAdmin && activeTab === 'inventory') {
@@ -71,6 +117,11 @@ export default function Home() {
     setActiveTab('calendar');
   };
 
+  const handleOpenBookingFromNotification = (bookingNumberOrSku: string) => {
+    setBookingSearchTarget(bookingNumberOrSku);
+    setActiveTab('bookings');
+  };
+
   // Show luxury boutique loader until client hydration completes
   if (!mounted) {
     return <BoutiquePageLoader message="Opening Shree Sakhi Choli Vault..." />;
@@ -91,7 +142,10 @@ export default function Home() {
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0 min-h-screen">
           {/* Mobile Header: strictly for mobile view (md:hidden) */}
-          <MobileHeader />
+          <MobileHeader
+            activeTab={activeTab}
+            onOpenNotifications={() => setActiveTab('notifications')}
+          />
 
           {/* Desktop Top Navbar for Admin Workspace */}
           <header className="hidden md:flex items-center justify-between px-6 lg:px-8 py-3.5 border-b border-[#EADFC9] dark:border-[#1A3E38] bg-white/80 dark:bg-[#072622]/80 backdrop-blur-md sticky top-0 z-30 transition-colors">
@@ -103,12 +157,33 @@ export default function Home() {
                 {activeTab === 'showroom' && '🎴 Shree Sakhi Choli Collection'}
                 {activeTab === 'calendar' && '📅 Rental Booking & Availability Calendar'}
                 {activeTab === 'bookings' && '📑 Customer Booking & Order Register'}
+                {activeTab === 'notifications' && '🔔 Daily Pickup & Return Notifications'}
                 {activeTab === 'analytics' && '📊 Financial ROI & Cost Recovery Analytics'}
               </span>
             </div>
 
             {/* Right: Quick Action Controls + Logged In User Details */}
             <div className="flex items-center gap-3">
+              {/* Notification Bell Button */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('notifications')}
+                className={`relative p-2 rounded-full border transition-all cursor-pointer ${
+                  activeTab === 'notifications'
+                    ? 'bg-[#084C42] border-[#DFBD76] text-[#DFBD76]'
+                    : 'border-[#EADFC9] dark:border-[#1A3E38] hover:bg-[#FAF8F5] dark:hover:bg-[#0A2E28] text-[#1C1917] dark:text-[#DFBD76]'
+                }`}
+                title="Pickup & Return Notifications"
+                aria-label="Open Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {urgentNotifications.length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow">
+                    {urgentNotifications.length > 9 ? '9+' : urgentNotifications.length}
+                  </span>
+                )}
+              </button>
+
               {/* Theme Switcher */}
               <button
                 onClick={() => dispatch(toggleTheme())}
@@ -219,7 +294,14 @@ export default function Home() {
             )}
 
             {activeTab === 'bookings' && (
-              <BookingsList />
+              <BookingsList
+                initialSearch={bookingSearchTarget}
+                onClearInitialSearch={() => setBookingSearchTarget(null)}
+              />
+            )}
+
+            {activeTab === 'notifications' && (
+              <NotificationsPage onOpenInBookings={handleOpenBookingFromNotification} />
             )}
 
             {activeTab === 'analytics' && (
@@ -287,7 +369,10 @@ export default function Home() {
       />
 
       {/* Mobile Header: strictly for mobile view (md:hidden) */}
-      <MobileHeader />
+      <MobileHeader
+        activeTab={activeTab}
+        onOpenNotifications={() => setActiveTab('notifications')}
+      />
 
       {/* Main Content Viewport with mobile bottom bar padding */}
       <main className="flex-1 max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 lg:py-2.5 pb-24 md:pb-6">
@@ -299,7 +384,12 @@ export default function Home() {
         ) : activeTab === 'calendar' ? (
           <BookingCalendar initialCholiFilter={calendarTargetCholi} />
         ) : activeTab === 'bookings' ? (
-          <BookingsList />
+          <BookingsList
+            initialSearch={bookingSearchTarget}
+            onClearInitialSearch={() => setBookingSearchTarget(null)}
+          />
+        ) : activeTab === 'notifications' ? (
+          <NotificationsPage onOpenInBookings={handleOpenBookingFromNotification} />
         ) : activeTab === 'analytics' ? (
           <AnalyticsDashboard />
         ) : (

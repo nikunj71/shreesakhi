@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { Choli } from '@/types';
+import { useAppSelector } from '@/store/hooks';
+import { getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { TrendingUp, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface BreakEvenTrackerProps {
@@ -10,8 +12,14 @@ interface BreakEvenTrackerProps {
 }
 
 export function BreakEvenTracker({ choli, compact = false }: BreakEvenTrackerProps) {
+  const bookings = useAppSelector((state) => state.bookings.items);
   const cost = choli.totalCosting || 1;
-  const earned = choli.totalEarnedFromRent || 0;
+  const earned = bookings.reduce((sum, b) => {
+    if (b.status === 'CANCELLED') return sum;
+    const matchesId = b.choliId === choli._id;
+    const matchesSku = Boolean(b.choliSku && choli.sku && b.choliSku.trim().toUpperCase() === choli.sku.trim().toUpperCase());
+    return matchesId || matchesSku ? sum + getBookingCollectedRent(b) : sum;
+  }, 0);
   const percentage = Math.min(100, Math.round((earned / cost) * 100));
   const remaining = Math.max(0, cost - earned);
   const pureProfit = Math.max(0, earned - cost);

@@ -10,6 +10,7 @@ import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { UpdateStatusModal } from '@/components/choli/UpdateStatusModal';
 import { Choli, CholiCategory, CholiStatus } from '@/types';
 import { BoutiqueAutocomplete } from '@/components/common/BoutiqueAutocomplete';
+import { buildCholiRentStatsLookup } from '@/lib/bookingAnalytics';
 import { 
   Search, 
   Filter, 
@@ -307,10 +308,16 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
     };
   };
 
-  // Financial summary metrics
+  // Financial summary metrics (computed live from active bookings net of discount)
+  const getCholiRentStats = React.useMemo(
+    () => buildCholiRentStatsLookup(bookings, cholis),
+    [bookings, cholis]
+  );
   const totalCost = cholis.reduce((acc, c) => acc + (c.totalCosting || 0), 0);
-  const totalRentEarned = cholis.reduce((acc, c) => acc + (c.totalEarnedFromRent || 0), 0);
-  const breakevenPassedCount = cholis.filter((c) => c.isBreakEvenReached).length;
+  const totalRentEarned = cholis.reduce((acc, c) => acc + getCholiRentStats(c).collected, 0);
+  const breakevenPassedCount = cholis.filter(
+    (c) => Number(c.totalCosting || 0) > 0 && getCholiRentStats(c).collected >= Number(c.totalCosting || 0)
+  ).length;
   const inRecoveryCount = cholis.length - breakevenPassedCount;
 
   // Filter cholis with search, category, status, and SKU date availability
@@ -700,7 +707,8 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
                 ) : (
                   paginatedTableCholis.map((c) => {
                     const totalCost = c.totalCosting ?? 0;
-                    const rentEarned = c.totalEarnedFromRent ?? 0;
+                    const rentEarned = getCholiRentStats(c).collected;
+                    const isBreakEven = totalCost > 0 && rentEarned >= totalCost;
                     const breakEvenPct = totalCost > 0
                       ? Math.round((rentEarned / totalCost) * 100)
                       : 0;
@@ -809,7 +817,7 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
                           <div>
                             <div className="flex justify-between items-center text-[11px] mb-1">
                               <span className="font-bold text-[#15803D] dark:text-[#22C55E]">
-                                ₹{(c.totalEarnedFromRent ?? 0).toLocaleString('en-IN')}
+                                ₹{rentEarned.toLocaleString('en-IN')}
                               </span>
                               <span className="text-[10px] font-bold text-[#DFBD76]">
                                 {breakEvenPct}%
@@ -819,7 +827,7 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
                             <div className="w-full bg-[#EADFC9]/50 dark:bg-[#0A2E28] h-2 rounded-full overflow-hidden">
                               <div
                                 className={`h-full rounded-full transition-all ${
-                                  c.isBreakEvenReached
+                                  isBreakEven
                                     ? 'bg-[#15803D]'
                                     : 'bg-gradient-to-r from-[#084C42] to-[#DFBD76]'
                                 }`}
@@ -828,14 +836,14 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
                             </div>
 
                             <div className="text-[10px] mt-1 font-semibold">
-                              {c.isBreakEvenReached ? (
+                              {isBreakEven ? (
                                 <span className="text-[#15803D] dark:text-[#22C55E] flex items-center gap-1">
                                   <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
                                   <span>+₹{(netProfit ?? 0).toLocaleString('en-IN')} Net Profit</span>
                                 </span>
                               ) : (
                                 <span className="text-amber-700 dark:text-amber-400">
-                                  ₹{Math.max(0, (c.totalCosting ?? 0) - (c.totalEarnedFromRent ?? 0)).toLocaleString('en-IN')} to breakeven
+                                  ₹{Math.max(0, totalCost - rentEarned).toLocaleString('en-IN')} to breakeven
                                 </span>
                               )}
                             </div>
@@ -1054,7 +1062,8 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6">
                 {paginatedCardCholis.map((c) => {
                 const totalCost = c.totalCosting ?? 0;
-                const rentEarned = c.totalEarnedFromRent ?? 0;
+                const rentEarned = getCholiRentStats(c).collected;
+                const isBreakEven = totalCost > 0 && rentEarned >= totalCost;
                 const breakEvenPct = totalCost > 0
                   ? Math.min(100, Math.round((rentEarned / totalCost) * 100))
                   : 100;
@@ -1219,9 +1228,9 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
 
                             <div className="flex items-center justify-between text-[10px] text-[#78716C] dark:text-[#9CA3AF] pt-0.5">
                               <span>
-                                Earned: <strong className="text-[#084C42] dark:text-[#DFBD76]">₹{(c.totalEarnedFromRent ?? 0).toLocaleString('en-IN')}</strong>
+                                Earned: <strong className="text-[#084C42] dark:text-[#DFBD76]">₹{rentEarned.toLocaleString('en-IN')}</strong>
                               </span>
-                              {c.isBreakEvenReached ? (
+                              {isBreakEven ? (
                                 <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-0.5">
                                   <TrendingUp className="w-2.5 h-2.5" /> +₹{(netProfit ?? 0).toLocaleString('en-IN')} Profit
                                 </span>

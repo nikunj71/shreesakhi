@@ -33,13 +33,15 @@ import {
   LogOut,
   User,
   ChevronDown,
-  PlusCircle
+  PlusCircle,
+  Bell
 } from 'lucide-react';
+import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 import { toast } from 'sonner';
 
 interface NavbarProps {
-  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory';
-  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory') => void;
+  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications';
+  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications') => void;
   onOpenAddModal: () => void;
   onOpenBackupModal?: () => void;
 }
@@ -184,6 +186,29 @@ export function Navbar({ activeTab, setActiveTab, onOpenAddModal, onOpenBackupMo
                 }}
               >
                 Bookings ({bookings.length})
+              </Button>
+
+              <Button
+                size="small"
+                onClick={() => setActiveTab('notifications')}
+                variant={activeTab === 'notifications' ? 'contained' : 'text'}
+                color="primary"
+                startIcon={<Bell style={{ width: 15, height: 15 }} />}
+                sx={{
+                  borderRadius: 9999,
+                  px: 2,
+                  py: 0.75,
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: activeTab === 'notifications' ? '#FFFFFF' : isDark ? '#9CA3AF' : '#78716C',
+                }}
+              >
+                {(() => {
+                  const urgentCount = buildScheduleNotifications(bookings, cholis).filter(
+                    (n) => n.urgency === 'today' || n.urgency === 'overdue'
+                  ).length;
+                  return urgentCount > 0 ? `Alerts (${urgentCount})` : 'Alerts';
+                })()}
               </Button>
 
               {/* STRICTLY ADMIN ONLY: Analytics & ROI Tab */}

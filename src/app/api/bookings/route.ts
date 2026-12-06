@@ -108,10 +108,13 @@ export async function POST(request: Request) {
     };
     const newBooking = await Booking.create(bookingData);
 
-    // If payment is cleared or advance paid upon booking, update Choli totalEarnedFromRent
+    // If payment is cleared or advance paid upon booking, update Choli totalEarnedFromRent (net of discount)
+    const effectiveRentAmount = Math.max(0, rentAmount - discount);
     const rentEarnedNow = body.paymentStatus === 'CLEARED'
-      ? Number(body.rentAmount || 0)
-      : Math.min(Number(body.rentAmount || 0), Number(body.advanceAmount || 0));
+      ? effectiveRentAmount
+      : body.paymentStatus === 'PARTIAL'
+      ? Math.min(effectiveRentAmount, Number(body.advanceAmount || 0))
+      : 0;
 
     if (rentEarnedNow > 0) {
       const isObjectId = body.choliId && body.choliId.match(/^[0-9a-fA-F]{24}$/);
@@ -161,18 +164,20 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 });
     }
 
-    // Check if payment changed from PENDING/PARTIAL to CLEARED
+    // Check if payment changed from PENDING/PARTIAL to CLEARED (net of discount)
+    const existingEffectiveRent = Math.max(0, Number(existing.rentAmount || 0) - Number(existing.discount || 0));
     const wasCleared = existing.paymentStatus === 'CLEARED';
     const previousRentEarned = existing.paymentStatus === 'PARTIAL' 
-      ? Math.min(existing.rentAmount, existing.advanceAmount || 0) 
-      : (existing.paymentStatus === 'CLEARED' ? existing.rentAmount : 0);
+      ? Math.min(existingEffectiveRent, existing.advanceAmount || 0) 
+      : (existing.paymentStatus === 'CLEARED' ? existingEffectiveRent : 0);
     const isNowCleared = updates.paymentStatus === 'CLEARED';
 
     Object.assign(existing, updates);
     const updatedBooking = await existing.save();
 
-    if (!wasCleared && isNowCleared && updatedBooking.rentAmount > 0) {
-      const remainingRentToAdd = Math.max(0, updatedBooking.rentAmount - previousRentEarned);
+    const updatedEffectiveRent = Math.max(0, Number(updatedBooking.rentAmount || 0) - Number(updatedBooking.discount || 0));
+    if (!wasCleared && isNowCleared && updatedEffectiveRent > 0) {
+      const remainingRentToAdd = Math.max(0, updatedEffectiveRent - previousRentEarned);
       if (remainingRentToAdd > 0) {
         const choliIsObjectId = updatedBooking.choliId && updatedBooking.choliId.match(/^[0-9a-fA-F]{24}$/);
         const choli = await Choli.findOne({
@@ -237,10 +242,10 @@ export async function DELETE(request: Request) {
       // Reverse rent calculation when booking is deleted:
       // If booking was already CANCELLED, rent was already reversed upon cancellation.
       // If booking was active, reverse any credited rental income.
-      const rentAmount = Number(booking.rentAmount || 0);
+      const effectiveRent = Math.max(0, Number(booking.rentAmount || 0) - Number(booking.discount || 0));
       const previouslyCredited = booking.paymentStatus === 'PARTIAL'
-        ? Math.min(rentAmount, Number(booking.advanceAmount || 0))
-        : (booking.paymentStatus === 'CLEARED' ? rentAmount : 0);
+        ? Math.min(effectiveRent, Number(booking.advanceAmount || 0))
+        : (booking.paymentStatus === 'CLEARED' ? effectiveRent : 0);
 
       const rentToReverse = booking.status === 'CANCELLED' ? 0 : previouslyCredited;
 

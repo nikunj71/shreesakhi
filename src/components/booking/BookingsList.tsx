@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { 
   updateBookingPayment, 
@@ -13,7 +13,7 @@ import {
 } from '@/store/bookingSlice';
 import { recordRentalEarnings, reverseRentalEarnings, fetchCholis, updateCholiApi } from '@/store/choliSlice';
 import { Booking, BookingStatus, DepositRefundStatus, Choli } from '@/types';
-import { getBookingMonthKey, summarizeBookingsByMonth } from '@/lib/bookingAnalytics';
+import { getBookingMonthKey, summarizeBookingsByMonth, getBookingEffectiveRent, getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { 
   ClipboardList, 
   Search, 
@@ -43,13 +43,18 @@ import { BookingsListSkeleton } from '@/components/common/BoutiqueLoader';
 import { BoutiqueAutocomplete } from '@/components/common/BoutiqueAutocomplete';
 import { sendWhatsAppInvoice } from '@/lib/whatsapp';
 
-export function BookingsList() {
+interface BookingsListProps {
+  initialSearch?: string | null;
+  onClearInitialSearch?: () => void;
+}
+
+export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsListProps = {}) {
   const dispatch = useAppDispatch();
   const { items: bookings, loading: bookingsLoading } = useAppSelector((state) => state.bookings);
   const { items: cholis } = useAppSelector((state) => state.cholis);
   const { currentUser } = useAppSelector((state) => state.auth);
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch || '');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [filterPayment, setFilterPayment] = useState<string>('ALL');
   const [filterMonth, setFilterMonth] = useState<string>('ALL');
@@ -59,6 +64,17 @@ export function BookingsList() {
   const [statusCholi, setStatusCholi] = useState<Choli | null>(null);
   const [bookingToCancel, setBookingToCancel] = useState<{ bookingId: string; booking: any } | null>(null);
   const [bookingToDelete, setBookingToDelete] = useState<any>(null);
+
+  useEffect(() => {
+    if (initialSearch) {
+      setSearch(initialSearch);
+      setFilterStatus('ALL');
+      setFilterPayment('ALL');
+      setFilterMonth('ALL');
+      setFilterSku('ALL');
+      onClearInitialSearch?.();
+    }
+  }, [initialSearch, onClearInitialSearch]);
 
   const monthlySummaries = useMemo(
     () => summarizeBookingsByMonth(bookings, cholis),
@@ -90,10 +106,9 @@ export function BookingsList() {
   });
 
   const handleClearPayment = (b: any) => {
-    const previousRentEarned = b.paymentStatus === 'PARTIAL'
-      ? Math.min(b.rentAmount, b.advanceAmount || 0)
-      : (b.paymentStatus === 'CLEARED' ? b.rentAmount : 0);
-    const remainingRentToAdd = Math.max(0, b.rentAmount - previousRentEarned);
+    const effectiveRent = getBookingEffectiveRent(b);
+    const previousRentEarned = getBookingCollectedRent(b);
+    const remainingRentToAdd = Math.max(0, effectiveRent - previousRentEarned);
 
     dispatch(updateBookingPaymentApi({ 
       id: b._id, 
@@ -752,10 +767,7 @@ export function BookingsList() {
         onClose={() => setBookingToCancel(null)}
         onConfirm={async () => {
           if (bookingToCancel) {
-            const rentAmount = Number(bookingToCancel.booking.rentAmount || 0);
-            const previouslyCredited = bookingToCancel.booking.paymentStatus === 'PARTIAL'
-              ? Math.min(rentAmount, Number(bookingToCancel.booking.advanceAmount || 0))
-              : (bookingToCancel.booking.paymentStatus === 'CLEARED' ? rentAmount : 0);
+            const previouslyCredited = getBookingCollectedRent(bookingToCancel.booking);
 
             await dispatch(updateBookingStatusApi({ id: bookingToCancel.bookingId, status: 'CANCELLED' }));
             if (previouslyCredited > 0) {
@@ -790,10 +802,7 @@ export function BookingsList() {
         onClose={() => setBookingToDelete(null)}
         onConfirm={async () => {
           if (bookingToDelete) {
-            const rentAmount = Number(bookingToDelete.rentAmount || 0);
-            const previouslyCredited = bookingToDelete.paymentStatus === 'PARTIAL'
-              ? Math.min(rentAmount, Number(bookingToDelete.advanceAmount || 0))
-              : (bookingToDelete.paymentStatus === 'CLEARED' ? rentAmount : 0);
+            const previouslyCredited = getBookingCollectedRent(bookingToDelete);
 
             const rentToReverse = bookingToDelete.status === 'CANCELLED' ? 0 : previouslyCredited;
 

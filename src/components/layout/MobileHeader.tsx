@@ -3,15 +3,33 @@
 import React, { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { toggleTheme, openAuthModal, logoutUser } from '@/store/authSlice';
-import { Moon, Sun, Lock, LogOut, User, ShieldCheck } from 'lucide-react';
+import { Moon, Sun, Lock, LogOut, User, ShieldCheck, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
+import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 
-export function MobileHeader() {
+interface MobileHeaderProps {
+  activeTab?: string;
+  onOpenNotifications?: () => void;
+}
+
+export function MobileHeader({ activeTab, onOpenNotifications }: MobileHeaderProps = {}) {
   const dispatch = useAppDispatch();
   const { currentUser, theme } = useAppSelector((state) => state.auth);
+  const bookings = useAppSelector((state) => state.bookings.items);
+  const cholis = useAppSelector((state) => state.cholis.items);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
+  const urgentAlertsCount = React.useMemo(
+    () =>
+      currentUser
+        ? buildScheduleNotifications(bookings, cholis).filter(
+            (n) => n.urgency === 'today' || n.urgency === 'overdue'
+          ).length
+        : 0,
+    [currentUser, bookings, cholis]
+  );
 
   const avatarLetter = currentUser?.role === 'ADMIN' ? 'A' : (currentUser?.name?.charAt(0).toUpperCase() || 'S');
 
@@ -34,6 +52,28 @@ export function MobileHeader() {
 
         {/* Right Side Controls */}
         <div className="flex items-center gap-2">
+          {/* Notification Bell Button (Logged-in Staff / Admin) */}
+          {currentUser && onOpenNotifications && (
+            <button
+              type="button"
+              onClick={onOpenNotifications}
+              className={`relative p-1.5 rounded-full border transition-all ${
+                activeTab === 'notifications'
+                  ? 'bg-[#084C42] border-[#DFBD76] text-[#DFBD76]'
+                  : 'border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5] dark:bg-[#0A2E28] text-[#1C1917] dark:text-[#DFBD76]'
+              }`}
+              title="Pickup & Return Notifications"
+              aria-label="Notifications"
+            >
+              <Bell className="w-4 h-4" />
+              {urgentAlertsCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow">
+                  {urgentAlertsCount > 9 ? '9+' : urgentAlertsCount}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Theme Switcher */}
           <button
             onClick={() => dispatch(toggleTheme())}

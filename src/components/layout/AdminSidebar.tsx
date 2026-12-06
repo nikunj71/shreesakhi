@@ -20,13 +20,15 @@ import {
   Layers,
   Sparkles,
   ShieldCheck,
-  Database
+  Database,
+  Bell
 } from 'lucide-react';
+import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 import { toast } from 'sonner';
 
 interface AdminSidebarProps {
-  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory';
-  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory') => void;
+  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications';
+  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications') => void;
   onOpenAddModal: () => void;
   onOpenBackupModal?: () => void;
 }
@@ -38,6 +40,14 @@ export function AdminSidebar({ activeTab, setActiveTab, onOpenAddModal, onOpenBa
   const bookings = useAppSelector((state) => state.bookings.items);
 
   const isDark = theme === 'dark';
+
+  const urgentAlertsCount = React.useMemo(
+    () =>
+      buildScheduleNotifications(bookings, cholis).filter(
+        (n) => n.urgency === 'today' || n.urgency === 'overdue'
+      ).length,
+    [bookings, cholis]
+  );
 
   const handleExport = () => {
     exportBoutiqueDataToExcel(bookings, cholis, currentUser?.role);
@@ -76,6 +86,13 @@ export function AdminSidebar({ activeTab, setActiveTab, onOpenAddModal, onOpenBa
       sublabel: 'Active & Returned',
       icon: ClipboardList,
       badge: `${bookings.length}`,
+    },
+    {
+      id: 'notifications' as const,
+      label: 'Notifications',
+      sublabel: 'Daily Pickups & Returns',
+      icon: Bell,
+      badge: urgentAlertsCount > 0 ? `${urgentAlertsCount}` : undefined,
     },
     {
       id: 'analytics' as const,

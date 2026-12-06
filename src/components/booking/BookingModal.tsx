@@ -320,10 +320,11 @@ export function BookingModal() {
 
       dispatch(createBookingApi(newBooking));
 
-      // Deduct rent earned immediately from choli costing
+      // Deduct effective rent earned (net of discount) immediately from choli costing
+      const effectiveRentForCholi = Math.max(0, Number(choli.rentalPricePerEvent || 0) - discountPerCholi);
       const rentEarnedNow = thisPaymentStatus === 'CLEARED'
-        ? choli.rentalPricePerEvent
-        : Math.min(choli.rentalPricePerEvent, thisAdvance);
+        ? effectiveRentForCholi
+        : Math.min(effectiveRentForCholi, thisAdvance);
 
       if (rentEarnedNow > 0) {
         dispatch(recordRentalEarnings({ choliId: choli._id, amount: rentEarnedNow }));
@@ -973,8 +974,6 @@ export function BookingModal() {
                   options={[
                     { value: 'UPI', label: 'UPI (GooglePay / PhonePe / Paytm)', sublabel: 'Instant digital settlement' },
                     { value: 'CASH', label: 'Cash at Boutique', sublabel: 'Physical currency counter' },
-                    { value: 'CARD', label: 'Credit / Debit Card', sublabel: 'POS card terminal swipe' },
-                    { value: 'BANK_TRANSFER', label: 'Bank Transfer / NEFT', sublabel: 'Direct RTGS / NEFT transfer' },
                   ]}
                   placeholder="Select Payment Mode..."
                 />

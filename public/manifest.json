@@ -1,0 +1,21 @@
+{
+  "name": "ShreeSakhi Boutique",
+  "short_name": "ShreeSakhi",
+  "description": "Luxury Ethnic Outfit Rental, Inventory & Daily Pickup/Return Alerts",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#041A17",
+  "theme_color": "#084C42",
+  "icons": [
+    {
+      "src": "/logo-crest.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

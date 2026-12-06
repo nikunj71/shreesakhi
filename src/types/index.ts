@@ -27,7 +27,7 @@ export interface Choli {
 }
 
 export type PaymentStatus = 'PENDING' | 'CLEARED' | 'PARTIAL';
-export type PaymentMode = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER';
+export type PaymentMode = 'CASH' | 'UPI';
 export type DepositRefundStatus = 'HOLD' | 'REFUNDED_FULL' | 'DEDUCTED';
 export type BookingStatus = 'CONFIRMED' | 'PICKED_UP' | 'RETURNED' | 'CANCELLED';
 

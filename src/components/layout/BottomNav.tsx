@@ -11,12 +11,14 @@ import {
   PlusCircle, 
   Table, 
   LayoutGrid,
-  Lock
+  Lock,
+  Bell
 } from 'lucide-react';
+import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 
 interface BottomNavProps {
-  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory';
-  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory') => void;
+  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications';
+  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications') => void;
   onOpenAddModal: () => void;
 }
 
@@ -28,6 +30,14 @@ export function BottomNav({ activeTab, setActiveTab, onOpenAddModal }: BottomNav
 
   const isAdmin = currentUser?.role === 'ADMIN';
   const isStaff = currentUser?.role === 'STAFF';
+
+  const urgentAlertsCount = React.useMemo(
+    () =>
+      buildScheduleNotifications(bookings, cholis).filter(
+        (n) => n.urgency === 'today' || n.urgency === 'overdue'
+      ).length,
+    [bookings, cholis]
+  );
 
   // If user is not logged in, no navigation tabs or redundant showroom button needed
   if (!currentUser) {
@@ -167,6 +177,24 @@ export function BottomNav({ activeTab, setActiveTab, onOpenAddModal }: BottomNav
               <span className="text-[10px] mt-0.5 leading-none">Bookings</span>
               {bookings.length > 0 && (
                 <span className="absolute top-0 right-3 w-2 h-2 rounded-full bg-[#DFBD76]" />
+              )}
+            </button>
+
+            {/* Slot 4: Pickup & Return Alerts */}
+            <button
+              onClick={() => setActiveTab('notifications')}
+              className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-all relative ${
+                activeTab === 'notifications'
+                  ? 'text-[#084C42] dark:text-[#DFBD76] font-bold'
+                  : 'text-[#78716C] dark:text-[#9BB5AF] hover:text-[#084C42]'
+              }`}
+            >
+              <Bell className="w-5 h-5" />
+              <span className="text-[10px] mt-0.5 leading-none">Alerts</span>
+              {urgentAlertsCount > 0 && (
+                <span className="absolute top-0 right-2 min-w-[15px] h-3.5 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">
+                  {urgentAlertsCount > 9 ? '9+' : urgentAlertsCount}
+                </span>
               )}
             </button>
           </>

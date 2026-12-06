@@ -20,6 +20,7 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: 'ShreeSakhi Boutique',
   description: 'Luxury Ethnic Outfit Rental, Inventory ROI Tracking, and Booking Management System',
+  manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     title: 'ShreeSakhi',

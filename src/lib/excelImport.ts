@@ -158,7 +158,7 @@ export async function parseExcelBackup(file: File): Promise<ParsedExcelBackupRes
           : 'PENDING';
 
         const rawPaymentMode = String(getVal(['payment mode'])).trim().toUpperCase();
-        const paymentMode: PaymentMode = ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'].includes(rawPaymentMode)
+        const paymentMode: PaymentMode = ['CASH', 'UPI'].includes(rawPaymentMode)
           ? (rawPaymentMode as PaymentMode)
           : 'UPI';
 

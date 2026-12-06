@@ -55,12 +55,74 @@ export function formatMonthKeyLabel(monthKey: string, style: 'long' | 'short' = 
   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
-function getCollectedRentForBooking(b: Booking): number {
+export function getBookingEffectiveRent(
+  b: Pick<Booking, 'rentAmount' | 'discount'>
+): number {
+  return Math.max(0, Number(b.rentAmount || 0) - Number(b.discount || 0));
+}
+
+export function getBookingCollectedRent(
+  b: Pick<Booking, 'status' | 'paymentStatus' | 'rentAmount' | 'discount' | 'advanceAmount'>
+): number {
   if (b.status === 'CANCELLED') return 0;
-  const rent = Number(b.rentAmount || 0);
-  if (b.paymentStatus === 'CLEARED') return rent;
-  if (b.paymentStatus === 'PARTIAL') return Math.min(rent, Number(b.advanceAmount || 0));
+  const effectiveRent = getBookingEffectiveRent(b);
+  if (b.paymentStatus === 'CLEARED') return effectiveRent;
+  if (b.paymentStatus === 'PARTIAL') {
+    return Math.min(effectiveRent, Math.max(0, Number(b.advanceAmount || 0)));
+  }
   return 0;
+}
+
+export function getBookingPendingRent(
+  b: Pick<Booking, 'status' | 'paymentStatus' | 'rentAmount' | 'discount' | 'advanceAmount'>
+): number {
+  if (b.status === 'CANCELLED') return 0;
+  const effectiveRent = getBookingEffectiveRent(b);
+  const collected = getBookingCollectedRent(b);
+  return Math.max(0, effectiveRent - collected);
+}
+
+/**
+ * Builds a lookup returning live collected and pending rent per choli from active bookings.
+ */
+export function buildCholiRentStatsLookup(bookings: Booking[], cholis: Pick<Choli, '_id' | 'sku'>[]) {
+  const choliIds = new Set(cholis.map((c) => c._id));
+  const byId = new Map<string, { collected: number; pending: number }>();
+  const bySku = new Map<string, { collected: number; pending: number }>();
+
+  bookings.forEach((b) => {
+    if (b.status === 'CANCELLED') return;
+    const collected = getBookingCollectedRent(b);
+    const pending = getBookingPendingRent(b);
+    if (collected <= 0 && pending <= 0) return;
+
+    if (b.choliId && choliIds.has(b.choliId)) {
+      const prev = byId.get(b.choliId) || { collected: 0, pending: 0 };
+      byId.set(b.choliId, {
+        collected: prev.collected + collected,
+        pending: prev.pending + pending,
+      });
+    } else {
+      const skuKey = (b.choliSku || b.choliId || '').trim().toUpperCase();
+      if (skuKey) {
+        const prev = bySku.get(skuKey) || { collected: 0, pending: 0 };
+        bySku.set(skuKey, {
+          collected: prev.collected + collected,
+          pending: prev.pending + pending,
+        });
+      }
+    }
+  });
+
+  return (c: Pick<Choli, '_id' | 'sku'>): { collected: number; pending: number } => {
+    const idStats = byId.get(c._id);
+    const skuKey = c.sku ? c.sku.trim().toUpperCase() : '';
+    const skuStats = skuKey ? bySku.get(skuKey) : undefined;
+    return {
+      collected: (idStats?.collected || 0) + (skuStats?.collected || 0),
+      pending: (idStats?.pending || 0) + (skuStats?.pending || 0),
+    };
+  };
 }
 
 /**
@@ -111,7 +173,7 @@ export function summarizeBookingsByMonth(bookings: Booking[], cholis: Choli[]): 
 
     bucket.activeOrdersCount += 1;
     bucket.totalOrderValue += Number(b.finalTotal || 0);
-    const collectedRent = getCollectedRentForBooking(b);
+    const collectedRent = getBookingCollectedRent(b);
     bucket.totalRentRevenue += collectedRent;
 
     const rawSku = (b.choliSku || b.choliId || 'UNKNOWN').trim();

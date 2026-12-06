@@ -14,7 +14,6 @@ export interface IBookingDocument extends Document {
     idProofNumber?: string;
   };
   pickupDate: string;
-  eventDate: string;
   returnExpectedDate: string;
   actualReturnDate?: string;
   rentAmount: number;
@@ -47,7 +46,6 @@ const BookingSchema: Schema = new Schema({
     idProofNumber: { type: String }
   },
   pickupDate: { type: String, required: true },
-  eventDate: { type: String, required: true },
   returnExpectedDate: { type: String, required: true },
   actualReturnDate: { type: String },
   rentAmount: { type: Number, required: true },

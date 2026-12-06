@@ -51,7 +51,6 @@ function formatBookingsForExcel(bookings: Booking[]) {
     'Outfit Name': b.choliName,
     'Choli Photo URL': b.choliImage || '',
     'Pickup Date': b.pickupDate,
-    'Event Date': b.eventDate,
     'Return Due Date': b.returnExpectedDate,
     'Actual Return': b.actualReturnDate || 'Not Returned Yet',
     'Rent Fee (₹)': b.rentAmount,
@@ -123,7 +122,6 @@ export function exportBookingsToExcel(bookings: Booking[]) {
     { wch: 30 }, // Outfit Name
     { wch: 35 }, // Photo URL
     { wch: 14 }, // Pickup Date
-    { wch: 14 }, // Event Date
     { wch: 16 }, // Return Due Date
     { wch: 16 }, // Actual Return
     { wch: 14 }, // Rent Fee

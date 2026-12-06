@@ -274,21 +274,13 @@ export default function PublicInvoicePage() {
           </div>
 
           {/* Rental Timeline Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-[#084C42]/5 dark:bg-[#DFBD76]/10 border border-[#DFBD76]/30">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl bg-[#084C42]/5 dark:bg-[#DFBD76]/10 border border-[#DFBD76]/30">
             <div>
               <span className="text-[10px] uppercase font-bold text-[#78716C] dark:text-[#9BB5AF] block">
                 Pickup Date
               </span>
               <span className="font-bold text-xs sm:text-sm text-[#084C42] dark:text-[#DFBD76]">
                 {booking.pickupDate}
-              </span>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-[#78716C] dark:text-[#9BB5AF] block">
-                Event Date
-              </span>
-              <span className="font-bold text-xs sm:text-sm text-[#1C1917] dark:text-[#FAF6EC]">
-                {booking.eventDate || 'As scheduled'}
               </span>
             </div>
             <div>

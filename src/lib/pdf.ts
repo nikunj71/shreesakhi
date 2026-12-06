@@ -167,19 +167,17 @@ export function buildInvoicePdf(booking: Booking, options?: PdfOptions): jsPDF {
   doc.setFontSize(7.5);
   doc.setTextColor(...colorGold);
 
-  const colQuarter = contentWidth / 4;
+  const colThird = contentWidth / 3;
   doc.text('PICKUP DATE', margin + 4, curY + 4.5);
-  doc.text('EVENT DATE', margin + colQuarter + 4, curY + 4.5);
-  doc.text('EXPECTED RETURN', margin + colQuarter * 2 + 4, curY + 4.5);
-  doc.text('STATUS & CARE', margin + colQuarter * 3 + 4, curY + 4.5);
+  doc.text('EXPECTED RETURN', margin + colThird + 4, curY + 4.5);
+  doc.text('STATUS & CARE', margin + colThird * 2 + 4, curY + 4.5);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(255, 255, 255);
   doc.text(booking.pickupDate || 'Scheduled', margin + 4, curY + 9.5);
-  doc.text(booking.eventDate || 'Scheduled', margin + colQuarter + 4, curY + 9.5);
-  doc.text(booking.returnExpectedDate || 'Scheduled', margin + colQuarter * 2 + 4, curY + 9.5);
-  doc.text('Steam Sanitized', margin + colQuarter * 3 + 4, curY + 9.5);
+  doc.text(booking.returnExpectedDate || 'Scheduled', margin + colThird + 4, curY + 9.5);
+  doc.text('Steam Sanitized', margin + colThird * 2 + 4, curY + 9.5);
 
   curY += 16;
 

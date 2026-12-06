@@ -139,7 +139,6 @@ export async function parseExcelBackup(file: File): Promise<ParsedExcelBackupRes
         const idProofNumber = String(getVal(['customer id proof', 'id proof'])).trim();
 
         const pickupDate = String(getVal(['pickup date'])).trim();
-        const eventDate = String(getVal(['event date'])).trim();
         const returnExpectedDate = String(getVal(['return due date', 'return date'])).trim();
         const actualReturnDate = String(getVal(['actual return'])).trim();
 
@@ -190,7 +189,6 @@ export async function parseExcelBackup(file: File): Promise<ParsedExcelBackupRes
             idProofNumber,
           },
           pickupDate,
-          eventDate,
           returnExpectedDate,
           actualReturnDate: actualReturnDate === 'Not Returned Yet' ? undefined : actualReturnDate,
           rentAmount,

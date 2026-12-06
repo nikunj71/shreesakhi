@@ -199,9 +199,6 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
                 Pickup Date: <strong className="text-[#1C1917] dark:text-[#FAF6EC] print:text-black">{booking.pickupDate}</strong>
               </p>
               <p className="text-[#78716C] dark:text-[#9BB5AF] print:text-stone-700">
-                Event Date: <strong className="text-[#084C42] dark:text-[#DFBD76] print:text-[#084C42]">{booking.eventDate}</strong>
-              </p>
-              <p className="text-[#78716C] dark:text-[#9BB5AF] print:text-stone-700">
                 Return Due Date: <strong className="text-[#1C1917] dark:text-[#FAF6EC] print:text-black">{booking.returnExpectedDate}</strong>
               </p>
               <p className="text-[11px] text-[#DFBD76] font-medium pt-1">

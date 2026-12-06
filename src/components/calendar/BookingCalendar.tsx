@@ -298,7 +298,6 @@ export function BookingCalendar({ initialCholiFilter = null }: BookingCalendarPr
                 </p>
 
                 {selectedDayBookings.map((b) => {
-                  const isMainEvent = b.eventDate === selectedDayStr;
                   return (
                     <div
                       key={b._id}
@@ -323,11 +322,6 @@ export function BookingCalendar({ initialCholiFilter = null }: BookingCalendarPr
                           <p className="font-serif font-bold text-xs text-[#1C1917] dark:text-[#FAF6EC] truncate mt-0.5">
                             {b.choliName}
                           </p>
-                          {isMainEvent && (
-                            <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#DFBD76]/20 text-[#084C42] dark:text-[#DFBD76] border border-[#DFBD76]/40">
-                              ⭐ Main Event Date
-                            </span>
-                          )}
                         </div>
                       </div>
 

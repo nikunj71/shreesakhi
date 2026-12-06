@@ -48,7 +48,6 @@ export interface Booking {
   choliImage: string;
   customer: CustomerInfo;
   pickupDate: string; // YYYY-MM-DD
-  eventDate: string;
   returnExpectedDate: string;
   actualReturnDate?: string;
   rentAmount: number;

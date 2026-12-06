@@ -78,7 +78,6 @@ export async function POST(request: Request) {
               idProofNumber: b.customer?.idProofNumber || '',
             },
             pickupDate: b.pickupDate || new Date().toISOString().split('T')[0],
-            eventDate: b.eventDate || b.pickupDate || new Date().toISOString().split('T')[0],
             returnExpectedDate: b.returnExpectedDate || b.pickupDate || new Date().toISOString().split('T')[0],
             actualReturnDate: b.actualReturnDate || undefined,
             rentAmount: b.rentAmount || 0,

@@ -144,7 +144,7 @@ export function AnalyticsDashboard() {
     // Populate with actual bookings from the database
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
-      const dateStr = b.pickupDate || b.createdAt || b.eventDate;
+      const dateStr = b.pickupDate || b.createdAt;
       if (!dateStr) return;
 
       const d = new Date(dateStr);

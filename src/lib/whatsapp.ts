@@ -88,10 +88,7 @@ export function generateBookingInvoiceWhatsAppMessage(
   msg += `\n━━━━━━━━━━━━━━━━━━━━━\n`;
   msg += `👗 *RESERVED DESIGNER ATTIRE*\n`;
   msg += `${outfitLines}\n\n`;
-  msg += `📅 *RENTAL & EVENT TIMELINE*\n`;
-  if (booking.eventDate) {
-    msg += `• *Event Date:* ${booking.eventDate}\n`;
-  }
+  msg += `📅 *RENTAL TIMELINE*\n`;
   msg += `• *Pickup Date:* ${booking.pickupDate}\n`;
   msg += `• *Expected Return Date:* ${booking.returnExpectedDate}\n`;
   if (booking.alterationNotes) {

@@ -453,7 +453,7 @@ export function BookingsList() {
           subtitle: bookingToCancel.booking.choliName,
           image: bookingToCancel.booking.choliImage,
           details: [
-            { label: 'Event Date', value: bookingToCancel.booking.eventDate },
+            { label: 'Rental Dates', value: `${bookingToCancel.booking.pickupDate} to ${bookingToCancel.booking.returnExpectedDate}` },
             { label: 'Total Payable', value: `₹${(bookingToCancel.booking.finalTotal ?? 0).toLocaleString('en-IN')}` },
             ...(bookingToCancel.booking.advanceAmount ? [{ label: 'Advance Paid', value: `₹${Number(bookingToCancel.booking.advanceAmount).toLocaleString('en-IN')}` }] : []),
           ]
@@ -496,7 +496,7 @@ export function BookingsList() {
           image: bookingToDelete.choliImage,
           details: [
             { label: 'Choli SKU', value: bookingToDelete.choliSku },
-            { label: 'Event Date', value: bookingToDelete.eventDate },
+            { label: 'Rental Dates', value: `${bookingToDelete.pickupDate} to ${bookingToDelete.returnExpectedDate}` },
             { label: 'Rent to Reverse', value: `₹${Number(bookingToDelete.rentAmount || 0).toLocaleString('en-IN')}` },
             { label: 'Payment Status', value: bookingToDelete.paymentStatus },
           ]

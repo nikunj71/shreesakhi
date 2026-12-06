@@ -48,7 +48,6 @@ export function BookingModal() {
   const [customerAddress, setCustomerAddress] = useState('');
   const [idProof, setIdProof] = useState('');
   const [pickupDate, setPickupDate] = useState('');
-  const [eventDate, setEventDate] = useState('');
   const [returnDate, setReturnDate] = useState('');
   const [discount, setDiscount] = useState<number>(0);
   const [customDeposit, setCustomDeposit] = useState<number | null>(null);
@@ -108,26 +107,20 @@ export function BookingModal() {
   useEffect(() => {
     if (isBookingModalOpen) {
       if (selectedCalendarDate) {
-        const ev = new Date(selectedCalendarDate);
-        const pu = new Date(ev);
-        pu.setDate(pu.getDate() - 1);
-        const ret = new Date(ev);
-        ret.setDate(ret.getDate() + 2);
+        const pu = new Date(selectedCalendarDate);
+        const ret = new Date(pu);
+        ret.setDate(ret.getDate() + 3);
 
         setPickupDate(pu.toISOString().split('T')[0]);
-        setEventDate(selectedCalendarDate);
         setReturnDate(ret.toISOString().split('T')[0]);
       } else if (!pickupDate) {
         const today = new Date();
         const p = new Date(today);
         p.setDate(p.getDate() + 3);
-        const e = new Date(p);
-        e.setDate(e.getDate() + 1);
-        const r = new Date(e);
-        r.setDate(r.getDate() + 2);
+        const r = new Date(p);
+        r.setDate(r.getDate() + 3);
 
         setPickupDate(p.toISOString().split('T')[0]);
-        setEventDate(e.toISOString().split('T')[0]);
         setReturnDate(r.toISOString().split('T')[0]);
       }
     }
@@ -274,7 +267,6 @@ export function BookingModal() {
           idProofNumber: idProof,
         },
         pickupDate,
-        eventDate,
         returnExpectedDate: returnDate,
         rentAmount: choli.rentalPricePerEvent,
         securityDeposit: depositPerCholi,
@@ -535,7 +527,7 @@ export function BookingModal() {
             {/* Scrollable Outfit Checklist */}
             <div className="max-h-44 overflow-y-auto rounded-2xl border border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5]/60 dark:bg-[#041A17]/60 p-2 space-y-1.5 custom-scrollbar">
               <p className="text-[10px] uppercase tracking-wider text-[#78716C] dark:text-[#9BB5AF] px-1 font-bold">
-                Check all outfits you want to reserve for this event date:
+                Check all outfits you want to reserve for this booking:
               </p>
               {cholis.map((c) => {
                 const isSelected = selectedCholiIds.includes(c._id);
@@ -664,7 +656,7 @@ export function BookingModal() {
               <span>Rental Schedule</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] text-[#78716C] dark:text-[#9BB5AF] block mb-1">
                   Pickup / Trial Date *
@@ -674,32 +666,6 @@ export function BookingModal() {
                     value={pickupDate ? dayjs(pickupDate) : null}
                     onChange={(newValue: Dayjs | null) => {
                       setPickupDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
-                    }}
-                    slotProps={{
-                      textField: {
-                        size: 'small',
-                        variant: 'standard',
-                        slotProps: { input: { disableUnderline: true } },
-                        sx: {
-                          width: '100%',
-                          '& .MuiInputBase-input': { fontSize: '0.8125rem', py: 0.25, fontWeight: 700 }
-                        }
-                      },
-                      popper: { sx: { zIndex: 9999 } }
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[11px] text-[#78716C] dark:text-[#9BB5AF] block mb-1">
-                  Main Event Date *
-                </label>
-                <div className="p-1.5 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38]">
-                  <DatePicker
-                    value={eventDate ? dayjs(eventDate) : null}
-                    onChange={(newValue: Dayjs | null) => {
-                      setEventDate(newValue && newValue.isValid() ? newValue.format('YYYY-MM-DD') : '');
                     }}
                     slotProps={{
                       textField: {

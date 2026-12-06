@@ -57,7 +57,7 @@ export async function parseExcelBackup(file: File): Promise<ParsedExcelBackupRes
         const sku = String(getVal(['sku', 'choli sku'])).trim();
         const name = String(getVal(['name', 'outfit name', 'choli name'])).trim() || `Designer Choli ${sku}`;
         const rawCategory = String(getVal(['category'])).trim();
-        const category: CholiCategory = ['Bridal', 'Sangeet', 'Navratri', 'Reception', 'Partywear', 'Sider'].includes(rawCategory)
+        const category: CholiCategory = ['Bridal', 'Sangeet', 'Navratri', 'Reception', 'Partywear', 'Sider', 'Saree'].includes(rawCategory)
           ? (rawCategory as CholiCategory)
           : 'Bridal';
 

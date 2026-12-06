@@ -108,6 +108,9 @@ export function UpdateStatusModal({ choli, isOpen, onClose, onStatusUpdated }: U
   useEffect(() => {
     if (choli && isOpen) {
       setSelectedStatus(choli.status || 'AVAILABLE');
+    } else if (!isOpen) {
+      setSelectedStatus('AVAILABLE');
+      setIsUpdating(false);
     }
   }, [choli, isOpen]);
 

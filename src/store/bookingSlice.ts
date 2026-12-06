@@ -224,6 +224,7 @@ export const bookingSlice = createSlice({
     closeBookingModal: (state) => {
       state.isBookingModalOpen = false;
       state.selectedCholiForBooking = null;
+      state.selectedCalendarDate = null;
     },
     setSelectedCalendarDate: (state, action: PayloadAction<string | null>) => {
       state.selectedCalendarDate = action.payload;

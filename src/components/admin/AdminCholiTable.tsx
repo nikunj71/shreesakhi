@@ -69,6 +69,7 @@ const CATEGORIES: (CholiCategory | 'All')[] = [
   'Reception',
   'Partywear',
   'Sider',
+  'Saree',
 ];
 
 interface PaginationBarProps {
@@ -1435,7 +1436,10 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
       {previewCholi && (
         <div 
           className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
-          onClick={() => setPreviewCholi(null)}
+          onClick={() => {
+            setPreviewCholi(null);
+            setSelectedPreviewImageIdx(0);
+          }}
         >
           <div 
             className="bg-white dark:bg-[#072622] rounded-3xl border border-[#DFBD76]/50 max-w-xl w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-1.5rem)] overflow-y-auto custom-scrollbar my-auto"
@@ -1451,7 +1455,10 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
                 </span>
               </div>
               <button
-                onClick={() => setPreviewCholi(null)}
+                onClick={() => {
+                  setPreviewCholi(null);
+                  setSelectedPreviewImageIdx(0);
+                }}
                 className="p-1.5 rounded-full hover:bg-stone-200 dark:hover:bg-[#0A2E28] text-stone-500"
               >
                 <X className="w-5 h-5" />

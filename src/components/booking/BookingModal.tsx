@@ -58,11 +58,34 @@ export function BookingModal() {
   const [dateConflictWarning, setDateConflictWarning] = useState<string | null>(null);
   const [createdBookingForInvoice, setCreatedBookingForInvoice] = useState<Booking | null>(null);
 
+  const resetBookingForm = () => {
+    setSelectedCholiIds([]);
+    setSelectedStaffId('');
+    setCustomerName('');
+    setCustomerPhone('');
+    setCustomerAddress('');
+    setIdProof('');
+    setPickupDate('');
+    setReturnDate('');
+    setDiscount(0);
+    setCustomDeposit(null);
+    setPaymentStatus('CLEARED');
+    setAdvanceAmount(0);
+    setPaymentMode('UPI');
+    setAlterationNotes('');
+    setDateConflictWarning(null);
+  };
+
+  const handleClose = () => {
+    resetBookingForm();
+    dispatch(closeBookingModal());
+  };
+
   // Escape key handler to close popup
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        dispatch(closeBookingModal());
+        handleClose();
       }
     };
     if (isBookingModalOpen) {
@@ -79,13 +102,20 @@ export function BookingModal() {
   const activeSecurityDeposit = customDeposit !== null ? customDeposit : defaultSecurityDeposit;
   const finalTotal = Math.max(0, rentAmount + activeSecurityDeposit - Number(discount || 0));
 
+  // Reset form state whenever booking modal closes
+  useEffect(() => {
+    if (!isBookingModalOpen) {
+      resetBookingForm();
+    }
+  }, [isBookingModalOpen]);
+
   // Sync selected cholis and reset custom deposit when modal opens
   useEffect(() => {
     if (isBookingModalOpen) {
       setCustomDeposit(null);
       if (selectedCholiForBooking) {
         setSelectedCholiIds([selectedCholiForBooking]);
-      } else if (selectedCholiIds.length === 0 && cholis.length > 0) {
+      } else if (cholis.length > 0) {
         const firstAvailable = cholis.find((c) => c.status !== 'AT_DRY_CLEANER') || cholis[0];
         setSelectedCholiIds([firstAvailable._id]);
       }
@@ -103,7 +133,7 @@ export function BookingModal() {
     }
   }, [isBookingModalOpen, paymentStatus, finalTotal]);
 
-  // Set dates: if selectedCalendarDate is passed from calendar, use it! Otherwise default to today + 3 days
+  // Set dates cleanly whenever modal opens: use selectedCalendarDate if passed, otherwise default to today + 3 days
   useEffect(() => {
     if (isBookingModalOpen) {
       if (selectedCalendarDate) {
@@ -113,7 +143,7 @@ export function BookingModal() {
 
         setPickupDate(pu.toISOString().split('T')[0]);
         setReturnDate(ret.toISOString().split('T')[0]);
-      } else if (!pickupDate) {
+      } else {
         const today = new Date();
         const p = new Date(today);
         p.setDate(p.getDate() + 3);
@@ -124,7 +154,7 @@ export function BookingModal() {
         setReturnDate(r.toISOString().split('T')[0]);
       }
     }
-  }, [isBookingModalOpen, selectedCalendarDate, pickupDate]);
+  }, [isBookingModalOpen, selectedCalendarDate]);
 
   // Check for date conflicts across ALL selected cholis
   useEffect(() => {
@@ -344,22 +374,14 @@ export function BookingModal() {
     });
 
     setCreatedBookingForInvoice(firstBooking);
-    setCustomerName('');
-    setCustomerPhone('');
-    setCustomerAddress('');
-    setIdProof('');
-    setDiscount(0);
-    setCustomDeposit(null);
-    setAdvanceAmount(0);
-    setPaymentStatus('CLEARED');
-    setAlterationNotes('');
+    resetBookingForm();
     dispatch(closeBookingModal());
   };
 
   return (
     <div 
       className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
-      onClick={() => dispatch(closeBookingModal())}
+      onClick={handleClose}
     >
       <div 
         className="relative w-full max-w-2xl bg-white dark:bg-[#072622] rounded-2xl sm:rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2.5rem)] flex flex-col"
@@ -383,7 +405,7 @@ export function BookingModal() {
           </div>
           <button
             type="button"
-            onClick={() => dispatch(closeBookingModal())}
+            onClick={handleClose}
             className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95"
             title="Close (Esc)"
           >
@@ -972,7 +994,7 @@ export function BookingModal() {
         <div className="p-3 sm:p-4 bg-[#FAF8F5] dark:bg-[#041A17] border-t border-[#EADFC9] dark:border-[#1A3E38] flex items-center gap-3 flex-shrink-0">
           <button
             type="button"
-            onClick={() => dispatch(closeBookingModal())}
+            onClick={handleClose}
             className="flex-1 py-2.5 px-4 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] text-[#78716C] dark:text-[#9BB5AF] hover:bg-stone-200 dark:hover:bg-[#0A2E28] font-semibold text-xs sm:text-sm transition-all"
           >
             Cancel

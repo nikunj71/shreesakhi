@@ -115,16 +115,19 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
       setDescription('');
       setStatus('AVAILABLE');
     }
+    setIsSubmitting(false);
+    setIsCropModalOpen(false);
+    setPendingFilesToCrop([]);
+    setCropTargetUrl(null);
+    setCropTargetIndex(undefined);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
-  // Reset form whenever modal opens or choliToEdit changes
+  // Reset form whenever modal opens, closes, or choliToEdit changes
   useEffect(() => {
-    if (isOpen) {
-      resetForm();
-    }
+    resetForm();
   }, [isOpen, choliToEdit]);
 
   const handleClose = () => {
@@ -152,7 +155,7 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
     return (
       <div 
         className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-        onClick={onClose}
+        onClick={handleClose}
       >
         <div 
           className="bg-white dark:bg-[#072622] p-6 rounded-3xl max-w-sm text-center space-y-4 border border-[#DFBD76]/50 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
@@ -172,7 +175,7 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
           <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="flex-1 py-2.5 px-4 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] text-xs font-bold text-[#78716C] dark:text-[#9BB5AF]"
             >
               Cancel
@@ -180,7 +183,7 @@ export function AddCholiModal({ isOpen, onClose, choliToEdit }: AddCholiModalPro
             <button
               type="button"
               onClick={() => {
-                onClose();
+                handleClose();
                 dispatch(openAuthModal());
               }}
               className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#084C42] to-[#0D6357] text-[#FAF6EC] border border-[#DFBD76]/50 text-xs font-bold shadow-md hover:opacity-95"

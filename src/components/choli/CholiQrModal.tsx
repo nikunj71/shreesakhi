@@ -28,7 +28,12 @@ export function CholiQrModal({ choli, isOpen, onClose }: CholiQrModalProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!choli || !isOpen) return;
+    if (!isOpen) {
+      setCopied(false);
+      setQrDataUrl('');
+      return;
+    }
+    if (!choli) return;
 
     const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000';
     const outfitUrl = `${origin}/choli/${choli._id}`;
@@ -75,7 +80,10 @@ export function CholiQrModal({ choli, isOpen, onClose }: CholiQrModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      onClick={onClose}
+    >
       <div 
         className="relative w-full max-w-lg bg-white dark:bg-[#072622] rounded-3xl border border-[#DFBD76]/50 shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}

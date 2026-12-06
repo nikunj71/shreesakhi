@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Choli, Booking } from '@/types';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { openBookingModal } from '@/store/bookingSlice';
@@ -31,12 +31,32 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
   const bookings = useAppSelector((state) => state.bookings.items);
   const { currentUser } = useAppSelector((state) => state.auth);
 
-  // Default to today + 5 days
-  const defaultDate = new Date();
-  defaultDate.setDate(defaultDate.getDate() + 5);
-  const defaultDateStr = defaultDate.toISOString().split('T')[0];
+  const getDefaultDateStr = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 5);
+    return d.toISOString().split('T')[0];
+  };
 
-  const [checkDate, setCheckDate] = useState(defaultDateStr);
+  const [checkDate, setCheckDate] = useState(getDefaultDateStr);
+
+  const handleClose = () => {
+    setCheckDate(getDefaultDateStr());
+    onClose();
+  };
+
+  useEffect(() => {
+    setCheckDate(getDefaultDateStr());
+  }, [isOpen, choli?._id]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
 
   if (!isOpen || !choli) return null;
 
@@ -59,8 +79,9 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
       toast.error(`"${choli.name}" (${choli.sku}) is currently at the dry cleaner and cannot be booked.`);
       return;
     }
-    onClose();
-    dispatch(openBookingModal(choli._id));
+    const targetCholiId = choli._id;
+    handleClose();
+    dispatch(openBookingModal(targetCholiId));
   };
 
   const formattedDate = new Date(checkDate).toLocaleDateString('en-IN', {
@@ -71,8 +92,14 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
   });
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-white dark:bg-[#072622] rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col">
+    <div
+      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      onClick={handleClose}
+    >
+      <div
+        className="relative w-full max-w-lg bg-white dark:bg-[#072622] rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
         
         {/* Header */}
         <div className="flex-shrink-0 bg-gradient-to-r from-[#032620] via-[#084C42] to-[#0D5C51] p-4 sm:p-6 text-white flex items-center justify-between">
@@ -90,7 +117,8 @@ export function DateCheckModal({ choli, isOpen, onClose }: DateCheckModalProps) 
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleClose}
             className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all"
           >
             <X className="w-4 h-4" />

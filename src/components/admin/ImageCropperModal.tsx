@@ -141,9 +141,22 @@ export function ImageCropperModal({
   const totalInQueue = files.length;
   const hasMultipleInQueue = totalInQueue > 1;
 
-  // Load the current image source with CORS-safe blob loading for remote URLs
+  // Load the current image source with CORS-safe blob loading for remote URLs, and reset filters/transforms when closed
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setCurrentFileIndex(0);
+      setDeviceFilter('all');
+      setSelectedAspect('3:4');
+      setPreviewDeviceMode('mobile');
+      setZoom(1);
+      setRotation(0);
+      setPan({ x: 0, y: 0 });
+      setIsDragging(false);
+      setImageSrc(null);
+      setImageLoaded(false);
+      setIsProcessing(false);
+      return;
+    }
 
     setImageLoaded(false);
     setZoom(1);

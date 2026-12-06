@@ -28,7 +28,7 @@ const CholiSchema: Schema = new Schema({
   name: { type: String, required: true },
   category: { 
     type: String, 
-    enum: ['Bridal', 'Sangeet', 'Navratri', 'Reception', 'Partywear', 'Sider'], 
+    enum: ['Bridal', 'Sangeet', 'Navratri', 'Reception', 'Partywear', 'Sider', 'Saree'], 
     default: 'Bridal' 
   },
   color: { type: String, required: true },

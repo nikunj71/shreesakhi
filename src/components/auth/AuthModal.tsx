@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { closeAuthModal, loginUserApi, registerStaffApi, logoutUser } from '@/store/authSlice';
 import { 
@@ -39,6 +39,38 @@ export function AuthModal() {
   const [regPhone, setRegPhone] = useState('');
   const [regCode, setRegCode] = useState(`EMP-${Math.floor(103 + Math.random() * 800)}`);
   const [regPassword, setRegPassword] = useState('');
+
+  const resetAuthForm = () => {
+    setActiveTab('login');
+    setLoginEmail('');
+    setLoginPassword('');
+    setRegName('');
+    setRegEmail('');
+    setRegPhone('');
+    setRegCode(`EMP-${Math.floor(103 + Math.random() * 800)}`);
+    setRegPassword('');
+  };
+
+  const handleClose = () => {
+    resetAuthForm();
+    dispatch(closeAuthModal());
+  };
+
+  useEffect(() => {
+    if (!isAuthModalOpen) {
+      resetAuthForm();
+    }
+  }, [isAuthModalOpen]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isAuthModalOpen) {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAuthModalOpen]);
 
   if (!isAuthModalOpen) return null;
 
@@ -97,13 +129,20 @@ export function AuthModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="relative w-full max-w-md bg-white dark:bg-[#072622] rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col">
+    <div
+      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      onClick={handleClose}
+    >
+      <div
+        className="relative w-full max-w-md bg-white dark:bg-[#072622] rounded-3xl border border-[#EADFC9] dark:border-[#1A3E38] shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
         
         {/* Header Banner */}
         <div className="flex-shrink-0 bg-gradient-to-r from-[#032620] via-[#084C42] to-[#0D5C51] p-5 sm:p-6 text-white text-center relative">
           <button
-            onClick={() => dispatch(closeAuthModal())}
+            type="button"
+            onClick={handleClose}
             className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all"
           >
             <X className="w-4 h-4" />
@@ -167,7 +206,7 @@ export function AuthModal() {
                 onClick={() => {
                   dispatch(logoutUser());
                   toast.success('Signed out. Private boutique data locked.');
-                  dispatch(closeAuthModal());
+                  handleClose();
                 }}
                 className="px-3 py-1.5 rounded-xl bg-stone-200 hover:bg-stone-300 dark:bg-[#0A2E28] dark:hover:bg-[#14463E] text-[#084C42] dark:text-[#DFBD76] text-xs font-bold transition-all flex items-center gap-1"
               >

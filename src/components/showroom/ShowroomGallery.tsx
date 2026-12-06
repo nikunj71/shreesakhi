@@ -67,7 +67,8 @@ const CATEGORIES: (CholiCategory | 'All')[] = [
   'Navratri',
   'Reception',
   'Partywear',
-  'Sider'
+  'Sider',
+  'Saree'
 ];
 
 export function ShowroomGallery({ onCheckCalendar, onSwitchToTable, onOpenAddModal }: ShowroomGalleryProps) {

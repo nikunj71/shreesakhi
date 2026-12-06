@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchCholis } from '@/store/choliSlice';
 import { fetchBookings } from '@/store/bookingSlice';
@@ -45,6 +45,38 @@ export function ExcelBackupModal({ isOpen, onClose }: ExcelBackupModalProps) {
   const [parsedData, setParsedData] = useState<ParsedExcelBackupResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const resetBackupModal = () => {
+    setActiveTab('export');
+    setSelectedFile(null);
+    setIsParsing(false);
+    setIsRestoring(false);
+    setParsedData(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleClose = () => {
+    resetBackupModal();
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      resetBackupModal();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -133,14 +165,10 @@ export function ExcelBackupModal({ isOpen, onClose }: ExcelBackupModalProps) {
       dispatch(fetchBookings());
 
       toast.success('Database Restored Successfully! 🎉', {
-        description: `Restored ${data.cholisRestored} Cholis and ${data.bookingsRestored} Bookings into MongoDB.`
+        description: `Restored ${data.cholisRestored} Cholis and ${data.bookingsRestored} Bookings into database.`
       });
 
-      // Clear selection
-      setSelectedFile(null);
-      setParsedData(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      onClose();
+      handleClose();
     } catch (err: any) {
       toast.error('Database restore error: ' + (err.message || 'Network error'));
     } finally {
@@ -151,7 +179,7 @@ export function ExcelBackupModal({ isOpen, onClose }: ExcelBackupModalProps) {
   return (
     <div 
       className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none animate-in fade-in duration-200"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div 
         className="w-full max-w-2xl bg-white dark:bg-[#072622] rounded-3xl border border-[#DFBD76]/50 shadow-2xl flex flex-col overflow-hidden text-[#1C1917] dark:text-[#FAF6EC]"
@@ -175,7 +203,7 @@ export function ExcelBackupModal({ isOpen, onClose }: ExcelBackupModalProps) {
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="p-2 rounded-xl text-[#78716C] dark:text-[#9BB5AF] hover:bg-[#EADFC9]/40 dark:hover:bg-[#1A3E38] transition-colors"
           >
             <X className="w-5 h-5" />
@@ -389,7 +417,7 @@ export function ExcelBackupModal({ isOpen, onClose }: ExcelBackupModalProps) {
                     {isRestoring ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin text-[#DFBD76]" />
-                        <span>Restoring Records into MongoDB...</span>
+                        <span>Restoring Records to Database...</span>
                       </>
                     ) : (
                       <>
@@ -411,7 +439,7 @@ export function ExcelBackupModal({ isOpen, onClose }: ExcelBackupModalProps) {
           <span>Shree Sakhi Boutique • Automated Data Protection</span>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="py-1.5 px-4 rounded-xl text-xs font-bold text-[#78716C] dark:text-[#9BB5AF] hover:bg-stone-200 dark:hover:bg-stone-800 transition-colors"
           >
             Close

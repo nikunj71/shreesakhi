@@ -188,6 +188,8 @@ export function AnalyticsDashboard() {
       Navratri: { count: 0, revenue: 0 },
       Reception: { count: 0, revenue: 0 },
       Partywear: { count: 0, revenue: 0 },
+      Sider: { count: 0, revenue: 0 },
+      Saree: { count: 0, revenue: 0 },
     };
 
     cholis.forEach((c) => {
@@ -203,6 +205,8 @@ export function AnalyticsDashboard() {
       Navratri: '#15803D',
       Reception: '#7C3AED',
       Partywear: '#E11D48',
+      Sider: '#0284C7',
+      Saree: '#D97706',
     };
 
     // Only include categories that actually have inventory or revenue

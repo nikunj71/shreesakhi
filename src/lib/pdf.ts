@@ -345,8 +345,16 @@ export function buildInvoicePdf(booking: Booking, options?: PdfOptions): jsPDF {
   doc.line(margin + 5, curY + 10, margin + 55, curY + 10);
   doc.text('Customer Signature & Acceptance', margin + 7, curY + 14);
 
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(...colorTeal);
+  doc.text('ShreeSakhi Atelier', pageWidth - margin - 30, curY + 8, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...colorMuted);
   doc.line(pageWidth - margin - 55, curY + 10, pageWidth - margin - 5, curY + 10);
-  doc.text('Authorized Atelier Signature', pageWidth - margin - 52, curY + 14);
+  doc.text('Authorized Atelier Signature', pageWidth - margin - 30, curY + 14, { align: 'center' });
 
   // ==========================================
   // 7. FOOTER ACCENT BAR
@@ -359,7 +367,7 @@ export function buildInvoicePdf(booking: Booking, options?: PdfOptions): jsPDF {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(...colorTeal);
-  doc.text('THANK YOU FOR CHOOSING SHREE SAKHI COUTURE ✨', pageWidth / 2, footerY, { align: 'center' });
+  doc.text('THANK YOU FOR CHOOSING SHREE SAKHI COUTURE', pageWidth / 2, footerY, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);

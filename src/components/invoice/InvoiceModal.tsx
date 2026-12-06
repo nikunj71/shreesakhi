@@ -356,7 +356,7 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
               <span className="text-[10px] text-[#78716C] print:text-stone-600">Customer Signature</span>
             </div>
             <div className="text-center">
-              <div className="w-36 border-b border-stone-400 pb-1 mb-1 font-serif font-bold text-[#084C42] print:text-[#084C42]">
+              <div className="w-36 border-b border-stone-400 pb-1 mb-1 font-serif font-bold text-[#084C42] dark:text-[#DFBD76] print:text-[#084C42]">
                 ShreeSakhi Atelier
               </div>
               <span className="text-[10px] text-[#78716C] print:text-stone-600">Authorized Signatory</span>

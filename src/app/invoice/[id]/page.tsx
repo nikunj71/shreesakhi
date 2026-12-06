@@ -415,7 +415,9 @@ export default function PublicInvoicePage() {
               <span className="text-[11px] text-[#78716C] dark:text-[#9BB5AF]">Customer Signature</span>
             </div>
             <div>
-              <div className="h-10 border-b border-stone-300 dark:border-stone-700 mb-1" />
+              <div className="h-10 border-b border-stone-300 dark:border-stone-700 mb-1 flex items-end justify-center pb-1.5 font-serif font-bold text-xs text-[#084C42] dark:text-[#DFBD76]">
+                ShreeSakhi Atelier
+              </div>
               <span className="text-[11px] text-[#78716C] dark:text-[#9BB5AF]">Atelier Concierge Signature</span>
             </div>
           </div>

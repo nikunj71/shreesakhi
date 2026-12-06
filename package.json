@@ -3,8 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/dev.js",
-    "dev:local": "next dev -H 0.0.0.0 -p 3000",
+    "dev": "DB_TARGET=local node scripts/dev.js",
+    "dev:local": "DB_TARGET=local next dev -H 0.0.0.0 -p 3000",
+    "prod": "DB_TARGET=live node scripts/dev.js",
+    "prod:local": "DB_TARGET=live next dev -H 0.0.0.0 -p 3000",
     "tunnel": "npx ngrok http 3000",
     "tunnel:lt": "npx localtunnel --port 3000",
     "build": "next build",

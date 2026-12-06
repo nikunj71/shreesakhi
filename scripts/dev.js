@@ -17,9 +17,16 @@ console.log('\x1b[1m\x1b[36m%s\x1b[0m', `  👉 http://${LOCAL_IP}:${PORT}`);
 console.log('\x1b[1m\x1b[32m%s\x1b[0m', '═══════════════════════════════════════════════════════════════════════\n');
 
 // 2. Start Next.js Development Server
+const dbTarget = process.env.DB_TARGET === 'live' ? 'live' : 'local';
+console.log(`🗄️  Database Target: ${dbTarget.toUpperCase()} (DB_TARGET=${dbTarget})`);
+
 const nextProcess = spawn(`npx next dev -H 0.0.0.0 -p ${PORT}`, {
   stdio: 'inherit',
   shell: true,
+  env: {
+    ...process.env,
+    DB_TARGET: dbTarget,
+  },
 });
 
 // 3. Helper to poll for ngrok tunnel URL

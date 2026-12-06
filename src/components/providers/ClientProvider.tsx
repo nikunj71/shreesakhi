@@ -63,6 +63,50 @@ function Initializer({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [dispatch]);
 
+  // Configure native Android hardware back button & status bar when running inside Capacitor
+  useEffect(() => {
+    let cleanupBack: (() => void) | undefined;
+
+    async function initNativeBridge() {
+      try {
+        const { Capacitor } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return;
+
+        try {
+          const { StatusBar, Style } = await import('@capacitor/status-bar');
+          await StatusBar.setOverlaysWebView({ overlay: false });
+          await StatusBar.setStyle({ style: Style.Dark });
+          await StatusBar.setBackgroundColor({ color: '#025151' });
+        } catch {
+          // ignore if status bar plugin unavailable
+        }
+
+        const { App } = await import('@capacitor/app');
+        const listener = await App.addListener('backButton', ({ canGoBack }) => {
+          if (document.querySelector('[aria-modal="true"], [role="dialog"], [data-invoice-portal="true"]')) {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            return;
+          }
+          if (canGoBack && window.history.length > 1) {
+            window.history.back();
+          } else {
+            App.exitApp();
+          }
+        });
+        cleanupBack = () => {
+          listener.remove();
+        };
+      } catch {
+        // Running in standard web browser
+      }
+    }
+
+    initNativeBridge();
+    return () => {
+      cleanupBack?.();
+    };
+  }, []);
+
   return (
     <>
       {showLogoLoader && (

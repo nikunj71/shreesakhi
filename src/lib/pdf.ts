@@ -386,6 +386,17 @@ export function buildInvoicePdf(booking: Booking, options?: PdfOptions): jsPDF {
  * Downloads the generated PDF directly to the device.
  */
 export function downloadInvoicePdf(booking: Booking, options?: PdfOptions): void {
+  const isCapacitorNative =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+
+  if (isCapacitorNative && booking.bookingNumber) {
+    const shortId = booking.bookingNumber.replace(/^BK-/i, '');
+    const rawUrl = `${window.location.origin}/d/${encodeURIComponent(shortId)}?download=raw`;
+    window.open(rawUrl, '_system');
+    return;
+  }
+
   const doc = buildInvoicePdf(booking, options);
   const fileName = `ShreeSakhi-Invoice-${booking.bookingNumber}.pdf`;
   doc.save(fileName);

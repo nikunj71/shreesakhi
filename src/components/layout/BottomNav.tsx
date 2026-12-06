@@ -47,7 +47,7 @@ export function BottomNav({ activeTab, setActiveTab, onOpenAddModal }: BottomNav
   return (
     <nav 
       aria-label="Mobile Bottom Navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FAF8F5]/95 dark:bg-[#072622]/95 border-t border-[#EADFC9] dark:border-[#1A3E38] backdrop-blur-xl shadow-2xl px-1.5 py-1 transition-colors"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FAF8F5]/95 dark:bg-[#072622]/95 border-t border-[#EADFC9] dark:border-[#1A3E38] backdrop-blur-xl shadow-2xl px-1.5 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] transition-colors"
     >
       <div className="flex items-center justify-around max-w-lg mx-auto">
         

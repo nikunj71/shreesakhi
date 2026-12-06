@@ -21,6 +21,10 @@ export const metadata: Metadata = {
   title: 'ShreeSakhi Boutique',
   description: 'Luxury Ethnic Outfit Rental, Inventory ROI Tracking, and Booking Management System',
   manifest: '/manifest.json',
+  icons: {
+    icon: '/logo-crest.png',
+    apple: '/logo-crest.png',
+  },
   appleWebApp: {
     capable: true,
     title: 'ShreeSakhi',
@@ -33,6 +37,11 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#025151' },
+    { media: '(prefers-color-scheme: dark)', color: '#041A17' },
+  ],
 };
 
 export default function RootLayout({

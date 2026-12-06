@@ -34,6 +34,12 @@
   }
 }
 
+html,
+body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -164,7 +170,13 @@ select option {
     margin: 10mm;
   }
 
-  body {
+  html,
+body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
     background: #ffffff !important;
   }
 

@@ -324,7 +324,7 @@ export default function Home() {
           </header>
 
           {/* Main Content Viewport with mobile bottom bar padding */}
-          <main className="flex-1 max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 lg:py-2.5 pb-24 md:pb-6">
+          <main className="flex-1 max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 lg:py-2.5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6">
             {activeTab === 'inventory' && (
               <AdminCholiTable 
                 onCheckCalendar={handleCheckCalendar}
@@ -451,7 +451,7 @@ export default function Home() {
       />
 
       {/* Main Content Viewport with mobile bottom bar padding */}
-      <main className="flex-1 max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 lg:py-2.5 pb-24 md:pb-6">
+      <main className="flex-1 max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 lg:py-2.5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6">
         {!currentUser || activeTab === 'showroom' ? (
           <ShowroomGallery 
             onCheckCalendar={handleCheckCalendar} 

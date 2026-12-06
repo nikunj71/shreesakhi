@@ -40,7 +40,7 @@ export function MobileHeader({ activeTab, onOpenNotifications }: MobileHeaderPro
   };
 
   return (
-    <header className="sticky top-0 z-40 md:hidden bg-white/95 dark:bg-[#072622]/95 border-b border-[#EADFC9] dark:border-[#1A3E38] backdrop-blur-md px-4 py-2.5 transition-colors shadow-sm">
+    <header className="sticky top-0 z-40 md:hidden bg-white/95 dark:bg-[#072622]/95 border-b border-[#EADFC9] dark:border-[#1A3E38] backdrop-blur-md px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 transition-colors shadow-sm">
       <div className="flex items-center justify-between">
         
         {/* Brand Logo Plaque */}

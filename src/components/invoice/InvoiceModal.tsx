@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { sendWhatsAppInvoice } from '@/lib/whatsapp';
 import { downloadInvoicePdf } from '@/lib/pdf';
 import { APP_CONFIG } from '@/constants';
+import { formatBookingPaymentModes } from '@/components/booking/PaymentClearModal';
 
 interface InvoiceModalProps {
   booking: Booking | null;
@@ -305,7 +306,7 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
                 </span>
               </div>
               <p className="text-[11px] text-[#78716C] dark:text-[#9BB5AF] print:text-stone-600">
-                Payment Mode: <strong>{booking.paymentMode}</strong>
+                Payment Mode: <strong>{formatBookingPaymentModes(booking)}</strong>
               </p>
               <p className="text-[11px] text-[#78716C] dark:text-[#9BB5AF] print:text-stone-600">
                 Security Deposit Status: <strong>{booking.depositRefundStatus}</strong>

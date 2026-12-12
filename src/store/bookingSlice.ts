@@ -90,7 +90,13 @@ export const updateBookingStatusApi = createAsyncThunk(
 export const updateBookingPaymentApi = createAsyncThunk(
   'bookings/updateBookingPaymentApi',
   async (
-    payload: { id: string; paymentStatus: PaymentStatus; advanceAmount?: number },
+    payload: {
+      id: string;
+      paymentStatus: PaymentStatus;
+      advanceAmount?: number;
+      paymentMode?: 'CASH' | 'UPI';
+      remainingPaymentMode?: 'CASH' | 'UPI';
+    },
     { rejectWithValue }
   ) => {
     try {
@@ -101,6 +107,8 @@ export const updateBookingPaymentApi = createAsyncThunk(
           id: payload.id,
           paymentStatus: payload.paymentStatus,
           advanceAmount: payload.advanceAmount,
+          ...(payload.paymentMode ? { paymentMode: payload.paymentMode } : {}),
+          ...(payload.remainingPaymentMode ? { remainingPaymentMode: payload.remainingPaymentMode } : {}),
         }),
       });
       const data = await res.json();

@@ -345,29 +345,35 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
     return matchesSearch && matchesCategory && matchesStatus && matchesDate;
   });
 
-  // Pagination State for Table & Card views
-  const [tablePage, setTablePage] = useState(1);
-  const [tablePageSize, setTablePageSize] = useState(10);
-  const [cardPage, setCardPage] = useState(1);
-  const [cardPageSize, setCardPageSize] = useState(12);
+  // Infinite Scroll State for Table & Card views
+  const [visibleCount, setVisibleCount] = useState(12);
+  const loadMoreRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Reset to page 1 whenever filters change
+  // Reset visible items whenever filters or view mode change
   useEffect(() => {
-    setTablePage(1);
-    setCardPage(1);
-  }, [searchQuery, selectedCategory, statusFilter, filterEventDate, onlyAvailableOnDate]);
+    setVisibleCount(12);
+  }, [searchQuery, selectedCategory, statusFilter, filterEventDate, onlyAvailableOnDate, viewMode]);
 
-  // Table pagination calculations
-  const totalTablePages = Math.max(1, Math.ceil(filteredCholis.length / tablePageSize));
-  const safeTablePage = Math.min(tablePage, totalTablePages);
-  const tableStartIndex = (safeTablePage - 1) * tablePageSize;
-  const paginatedTableCholis = filteredCholis.slice(tableStartIndex, tableStartIndex + tablePageSize);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + 12, filteredCholis.length));
+        }
+      },
+      { threshold: 0.1, rootMargin: '200px' }
+    );
 
-  // Card pagination calculations
-  const totalCardPages = Math.max(1, Math.ceil(filteredCholis.length / cardPageSize));
-  const safeCardPage = Math.min(cardPage, totalCardPages);
-  const cardStartIndex = (safeCardPage - 1) * cardPageSize;
-  const paginatedCardCholis = filteredCholis.slice(cardStartIndex, cardStartIndex + cardPageSize);
+    const el = loadMoreRef.current;
+    if (el) observer.observe(el);
+
+    return () => {
+      if (el) observer.unobserve(el);
+    };
+  }, [filteredCholis.length, viewMode]);
+
+  const paginatedTableCholis = filteredCholis.slice(0, visibleCount);
+  const paginatedCardCholis = filteredCholis.slice(0, visibleCount);
 
   const handleEdit = (choli: Choli) => {
     if (currentUser?.role !== 'ADMIN') {
@@ -620,13 +626,9 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
           <span suppressHydrationWarning>
             {filteredCholis.length === 0 ? (
               <>Showing <strong className="text-[#084C42] dark:text-[#DFBD76]">0</strong> of <strong className="text-[#1C1917] dark:text-[#FAF6EC]">{cholis.length}</strong> total cholis in vault</>
-            ) : viewMode === 'table' ? (
-              <>
-                Showing <strong className="text-[#084C42] dark:text-[#DFBD76]">{tableStartIndex + 1}–{Math.min(tableStartIndex + tablePageSize, filteredCholis.length)}</strong> of <strong className="text-[#1C1917] dark:text-[#FAF6EC]">{filteredCholis.length}</strong> matching cholis (Page {safeTablePage} of {totalTablePages})
-              </>
             ) : (
               <>
-                Showing <strong className="text-[#084C42] dark:text-[#DFBD76]">{cardStartIndex + 1}–{Math.min(cardStartIndex + cardPageSize, filteredCholis.length)}</strong> of <strong className="text-[#1C1917] dark:text-[#FAF6EC]">{filteredCholis.length}</strong> matching cholis (Page {safeCardPage} of {totalCardPages})
+                Showing <strong className="text-[#084C42] dark:text-[#DFBD76]">1–{Math.min(visibleCount, filteredCholis.length)}</strong> of <strong className="text-[#1C1917] dark:text-[#FAF6EC]">{filteredCholis.length}</strong> matching cholis
               </>
             )}
           </span>
@@ -1005,20 +1007,18 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
             </table>
           </div>
 
-          {/* Table Pagination Bar */}
-          <div className="px-4 py-3 border-t border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5]/60 dark:bg-[#041A17]/60">
-            <PaginationBar
-              currentPage={safeTablePage}
-              totalPages={totalTablePages}
-              totalItems={filteredCholis.length}
-              pageSize={tablePageSize}
-              pageSizeOptions={[10, 25, 50, 100]}
-              onPageChange={(p) => setTablePage(p)}
-              onPageSizeChange={(sz) => {
-                setTablePageSize(sz);
-                setTablePage(1);
-              }}
-            />
+          {/* Table Infinite Scroll Trigger */}
+          <div ref={loadMoreRef} className="px-4 py-3 border-t border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5]/60 dark:bg-[#041A17]/60 text-center">
+            {visibleCount < filteredCholis.length ? (
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#084C42] dark:text-[#DFBD76]">
+                <span className="w-3.5 h-3.5 border-2 border-[#DFBD76] border-t-transparent rounded-full animate-spin" />
+                Loading more cholis ({visibleCount} of {filteredCholis.length})...
+              </span>
+            ) : (
+              <span className="text-xs text-[#78716C] dark:text-[#9BB5AF]">
+                Showing all {filteredCholis.length} cholis
+              </span>
+            )}
           </div>
         </div>
       ) : (
@@ -1351,20 +1351,18 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
               })}
             </div>
 
-            {/* Card View Pagination Bar */}
-            <div className="bg-white dark:bg-[#072622] rounded-2xl border border-[#EADFC9] dark:border-[#1A3E38] p-3 sm:p-4 shadow-sm">
-              <PaginationBar
-                currentPage={safeCardPage}
-                totalPages={totalCardPages}
-                totalItems={filteredCholis.length}
-                pageSize={cardPageSize}
-                pageSizeOptions={[8, 12, 24, 48]}
-                onPageChange={(p) => setCardPage(p)}
-                onPageSizeChange={(sz) => {
-                  setCardPageSize(sz);
-                  setCardPage(1);
-                }}
-              />
+            {/* Card View Infinite Scroll Trigger */}
+            <div ref={loadMoreRef} className="py-4 text-center">
+              {visibleCount < filteredCholis.length ? (
+                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#072622] border border-[#DFBD76]/50 shadow-sm text-xs font-semibold text-[#084C42] dark:text-[#DFBD76]">
+                  <span className="w-3.5 h-3.5 border-2 border-[#DFBD76] border-t-transparent rounded-full animate-spin" />
+                  <span>Loading more cholis ({visibleCount} of {filteredCholis.length})...</span>
+                </div>
+              ) : (
+                <span className="text-xs text-[#78716C] dark:text-[#9BB5AF]">
+                  Showing all {filteredCholis.length} cholis
+                </span>
+              )}
             </div>
           </>
         )}

@@ -4,7 +4,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { updateBookingStatusApi, updateBookingPaymentApi } from '@/store/bookingSlice';
 import { recordRentalEarnings } from '@/store/choliSlice';
-import { Booking, BookingStatus } from '@/types';
+import { Booking, BookingStatus, PaymentMode } from '@/types';
+import { PaymentClearModal } from '@/components/booking/PaymentClearModal';
 import { getBookingEffectiveRent, getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { InvoiceModal } from '@/components/invoice/InvoiceModal';
 import {
@@ -69,6 +70,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
   const [isSendingMobile, setIsSendingMobile] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<BookingScheduleNotification | null>(null);
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
+  const [bookingForPaymentClear, setBookingForPaymentClear] = useState<Booking | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -220,15 +222,24 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
   };
 
   const handleMarkFullPaymentDone = (b: Booking) => {
+    setBookingForPaymentClear(b);
+  };
+
+  const handleConfirmClearPayment = (b: Booking, selectedMode: PaymentMode) => {
     const effectiveRent = getBookingEffectiveRent(b);
     const previousRentEarned = getBookingCollectedRent(b);
     const remainingRentToAdd = Math.max(0, effectiveRent - previousRentEarned);
+    const hasAdvance = (b.advanceAmount ?? 0) > 0 && b.paymentStatus === 'PARTIAL';
+    const nextPaymentMode = hasAdvance ? b.paymentMode : selectedMode;
+    const nextRemainingMode = hasAdvance ? selectedMode : undefined;
 
     dispatch(
       updateBookingPaymentApi({
         id: b._id,
         paymentStatus: 'CLEARED',
         advanceAmount: b.finalTotal,
+        paymentMode: nextPaymentMode,
+        remainingPaymentMode: nextRemainingMode,
       })
     );
     if (remainingRentToAdd > 0) {
@@ -236,10 +247,17 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
     }
     setSelectedInvoiceBooking((prev) =>
       prev && prev._id === b._id
-        ? { ...prev, paymentStatus: 'CLEARED', advanceAmount: b.finalTotal }
+        ? {
+            ...prev,
+            paymentStatus: 'CLEARED',
+            advanceAmount: b.finalTotal,
+            paymentMode: nextPaymentMode,
+            remainingPaymentMode: nextRemainingMode,
+          }
         : prev
     );
-    toast.success(`Full payment marked as done for order #${b.bookingNumber}!`);
+    setBookingForPaymentClear(null);
+    toast.success(`Full payment (${selectedMode}) marked as done for order #${b.bookingNumber}!`);
   };
 
   const urgencyStyles: Record<
@@ -939,6 +957,13 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
           </div>
         );
       })()}
+
+      <PaymentClearModal
+        booking={bookingForPaymentClear}
+        isOpen={Boolean(bookingForPaymentClear)}
+        onClose={() => setBookingForPaymentClear(null)}
+        onConfirm={handleConfirmClearPayment}
+      />
 
       {/* Invoice Modal */}
       <InvoiceModal

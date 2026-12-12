@@ -146,10 +146,8 @@ export function ShowroomGallery({ onCheckCalendar, onSwitchToTable, onOpenAddMod
     return matchesSearch && matchesCategory && matchesDate;
   });
 
-  // Infinite Scroll IntersectionObserver for non-logged-in visitors
+  // Infinite Scroll IntersectionObserver for all users
   useEffect(() => {
-    if (currentUser) return; // Only infinite scroll for guests
-
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
@@ -166,27 +164,9 @@ export function ShowroomGallery({ onCheckCalendar, onSwitchToTable, onOpenAddMod
     return () => {
       if (el) observer.unobserve(el);
     };
-  }, [currentUser, filteredItems.length, isMobileScreen]);
+  }, [filteredItems.length, isMobileScreen]);
 
-  // Reset to page 1 whenever filters change
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, selectedCategory, filterEventDate]);
-
-  // 4 items on mobile (<768px), 12 items on laptop
-  const itemsPerPage = isMobileScreen ? 4 : 12;
-  const totalPages = Math.ceil(filteredItems.length / itemsPerPage) || 1;
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const paginatedItems = filteredItems.slice(
-    (safeCurrentPage - 1) * itemsPerPage,
-    safeCurrentPage * itemsPerPage
-  );
-
-  // For logged-in staff/admin: use paginated items with numbered navigation
-  // For guest visitors: use infinite scroll (visibleCount items)
-  const displayedItems = currentUser
-    ? paginatedItems
-    : filteredItems.slice(0, visibleCount);
+  const displayedItems = filteredItems.slice(0, visibleCount);
 
   const handleCopyLink = (choli: Choli) => {
     navigator.clipboard?.writeText(
@@ -717,112 +697,19 @@ export function ShowroomGallery({ onCheckCalendar, onSwitchToTable, onOpenAddMod
           })}
         </div>
 
-        {/* Infinite Scroll Indicator & Load Trigger for Non-Logged-In Visitors */}
-        {!currentUser && (
-          <div ref={loadMoreRef} className="py-6 flex flex-col items-center justify-center text-center">
-            {visibleCount < filteredItems.length ? (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#072622] border border-[#DFBD76]/50 shadow-md text-xs font-semibold text-[#084C42] dark:text-[#DFBD76] animate-pulse">
-                <span className="w-3.5 h-3.5 border-2 border-[#DFBD76] border-t-transparent rounded-full animate-spin" />
-                <span>Loading more luxury cholis...</span>
-              </div>
-            ) : filteredItems.length > (isMobileScreen ? 4 : 12) ? (
-              <p className="text-xs text-[#78716C] dark:text-[#9BB5AF]">
-                ✨ You have explored all <span className="font-bold text-[#084C42] dark:text-[#DFBD76]">{filteredItems.length}</span> luxury cholis
-              </p>
-            ) : null}
-          </div>
-        )}
-
-        {/* Luxury Showroom Pagination Bar (Strictly for Logged-in Staff/Admin) */}
-        {currentUser && totalPages > 1 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 pb-2 border-t border-[#EADFC9]/60 dark:border-[#1A3E38]">
-            <p className="text-xs text-[#78716C] dark:text-[#9BB5AF]">
-              Showing <span className="font-bold text-[#084C42] dark:text-[#DFBD76]">{(safeCurrentPage - 1) * itemsPerPage + 1}</span> - <span className="font-bold text-[#084C42] dark:text-[#DFBD76]">{Math.min(safeCurrentPage * itemsPerPage, filteredItems.length)}</span> of <span className="font-bold text-[#084C42] dark:text-[#DFBD76]">{filteredItems.length}</span> luxury cholis
-            </p>
-
-            <div className="flex items-center gap-1 sm:gap-1.5">
-              {/* First Page */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentPage(1);
-                  window.scrollTo({ top: 300, behavior: 'smooth' });
-                }}
-                disabled={safeCurrentPage === 1}
-                className="p-1.5 sm:p-2 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] text-stone-600 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#041A17] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                title="First Page"
-              >
-                <ChevronsLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
-
-              {/* Prev Page */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentPage((p) => Math.max(1, p - 1));
-                  window.scrollTo({ top: 300, behavior: 'smooth' });
-                }}
-                disabled={safeCurrentPage === 1}
-                className="p-1.5 sm:p-2 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] text-stone-600 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#041A17] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                title="Previous Page"
-              >
-                <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
-
-              {/* Page Numbers */}
-              <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
-                  const isCurrent = p === safeCurrentPage;
-                  return (
-                    <button
-                      key={`showroom-page-${p}`}
-                      type="button"
-                      onClick={() => {
-                        setCurrentPage(p);
-                        window.scrollTo({ top: 300, behavior: 'smooth' });
-                      }}
-                      className={`min-w-[28px] sm:min-w-[32px] h-7 sm:h-8 px-2 rounded-xl font-bold text-xs transition-all flex items-center justify-center ${
-                        isCurrent
-                          ? 'bg-gradient-to-r from-[#084C42] to-[#0D6357] text-[#FAF6EC] shadow-sm shadow-[#084C42]/20 border border-[#DFBD76]/50'
-                          : 'border border-[#EADFC9] dark:border-[#1A3E38] text-stone-700 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#041A17]'
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Next Page */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentPage((p) => Math.min(totalPages, p + 1));
-                  window.scrollTo({ top: 300, behavior: 'smooth' });
-                }}
-                disabled={safeCurrentPage === totalPages}
-                className="p-1.5 sm:p-2 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] text-stone-600 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#041A17] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                title="Next Page"
-              >
-                <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
-
-              {/* Last Page */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentPage(totalPages);
-                  window.scrollTo({ top: 300, behavior: 'smooth' });
-                }}
-                disabled={safeCurrentPage === totalPages}
-                className="p-1.5 sm:p-2 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] text-stone-600 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#041A17] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                title="Last Page"
-              >
-                <ChevronsRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
+        {/* Infinite Scroll Indicator & Load Trigger */}
+        <div ref={loadMoreRef} className="py-6 flex flex-col items-center justify-center text-center">
+          {visibleCount < filteredItems.length ? (
+            <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#072622] border border-[#DFBD76]/50 shadow-md text-xs font-semibold text-[#084C42] dark:text-[#DFBD76] animate-pulse">
+              <span className="w-3.5 h-3.5 border-2 border-[#DFBD76] border-t-transparent rounded-full animate-spin" />
+              <span>Loading more luxury cholis...</span>
             </div>
-          </div>
-        )}
+          ) : filteredItems.length > (isMobileScreen ? 4 : 12) ? (
+            <p className="text-xs text-[#78716C] dark:text-[#9BB5AF]">
+              ✨ You have explored all <span className="font-bold text-[#084C42] dark:text-[#DFBD76]">{filteredItems.length}</span> luxury cholis
+            </p>
+          ) : null}
+        </div>
         </>
       )}
 

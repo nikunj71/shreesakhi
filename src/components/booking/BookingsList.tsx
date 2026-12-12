@@ -12,7 +12,8 @@ import {
   deleteBookingApi
 } from '@/store/bookingSlice';
 import { recordRentalEarnings, reverseRentalEarnings, fetchCholis, updateCholiApi } from '@/store/choliSlice';
-import { Booking, BookingStatus, DepositRefundStatus, Choli } from '@/types';
+import { Booking, BookingStatus, DepositRefundStatus, Choli, PaymentMode } from '@/types';
+import { PaymentClearModal, formatBookingPaymentModes } from '@/components/booking/PaymentClearModal';
 import { getBookingMonthKey, summarizeBookingsByMonth, getBookingEffectiveRent, getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { 
   ClipboardList, 
@@ -64,6 +65,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
   const [statusCholi, setStatusCholi] = useState<Choli | null>(null);
   const [bookingToCancel, setBookingToCancel] = useState<{ bookingId: string; booking: any } | null>(null);
   const [bookingToDelete, setBookingToDelete] = useState<any>(null);
+  const [bookingForPaymentClear, setBookingForPaymentClear] = useState<Booking | null>(null);
 
   useEffect(() => {
     if (initialSearch) {
@@ -105,26 +107,42 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
     return matchesSearch && matchesStatus && matchesPayment && matchesMonth && matchesSku;
   });
 
-  const handleClearPayment = (b: any) => {
+  const handleClearPayment = (b: Booking) => {
+    setBookingForPaymentClear(b);
+  };
+
+  const handleConfirmClearPayment = (b: Booking, selectedMode: PaymentMode) => {
     const effectiveRent = getBookingEffectiveRent(b);
     const previousRentEarned = getBookingCollectedRent(b);
     const remainingRentToAdd = Math.max(0, effectiveRent - previousRentEarned);
+    const hasAdvance = (b.advanceAmount ?? 0) > 0 && b.paymentStatus === 'PARTIAL';
+    const nextPaymentMode = hasAdvance ? b.paymentMode : selectedMode;
+    const nextRemainingMode = hasAdvance ? selectedMode : undefined;
 
-    dispatch(updateBookingPaymentApi({ 
-      id: b._id, 
+    dispatch(updateBookingPaymentApi({
+      id: b._id,
       paymentStatus: 'CLEARED',
-      advanceAmount: b.finalTotal
+      advanceAmount: b.finalTotal,
+      paymentMode: nextPaymentMode,
+      remainingPaymentMode: nextRemainingMode,
     }));
     if (remainingRentToAdd > 0) {
       dispatch(recordRentalEarnings({ choliId: b.choliId, amount: remainingRentToAdd }));
     }
-    setSelectedInvoiceBooking((prev: Booking | null) => 
-      prev && (prev._id === b._id || prev.bookingNumber === b.bookingNumber) 
-        ? { ...prev, paymentStatus: 'CLEARED' as const, advanceAmount: b.finalTotal } 
+    setSelectedInvoiceBooking((prev: Booking | null) =>
+      prev && (prev._id === b._id || prev.bookingNumber === b.bookingNumber)
+        ? {
+            ...prev,
+            paymentStatus: 'CLEARED' as const,
+            advanceAmount: b.finalTotal,
+            paymentMode: nextPaymentMode,
+            remainingPaymentMode: nextRemainingMode,
+          }
         : prev
     );
-    toast.success(`Full payment marked as done for order #${b.bookingNumber}!`, {
-      description: remainingRentToAdd > 0 
+    setBookingForPaymentClear(null);
+    toast.success(`Full payment (${selectedMode}) marked as done for order #${b.bookingNumber}!`, {
+      description: remainingRentToAdd > 0
         ? `₹${remainingRentToAdd.toLocaleString('en-IN')} remaining rental fee was deducted from the outfit's capital costing.`
         : 'Order marked as fully paid and cleared.'
     });
@@ -739,6 +757,14 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
           ))}
         </div>
       )}
+
+      {/* Payment Mode Prompt for Full Payment */}
+      <PaymentClearModal
+        booking={bookingForPaymentClear}
+        isOpen={Boolean(bookingForPaymentClear)}
+        onClose={() => setBookingForPaymentClear(null)}
+        onConfirm={handleConfirmClearPayment}
+      />
 
       {/* Invoice Modal */}
       <InvoiceModal

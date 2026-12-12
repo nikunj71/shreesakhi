@@ -57,6 +57,7 @@ export interface Booking {
   finalTotal: number;
   paymentStatus: PaymentStatus;
   paymentMode: PaymentMode;
+  remainingPaymentMode?: PaymentMode;
   depositRefundStatus: DepositRefundStatus;
   alterationNotes?: string;
   status: BookingStatus;

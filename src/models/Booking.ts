@@ -23,6 +23,7 @@ export interface IBookingDocument extends Document {
   finalTotal: number;
   paymentStatus: string;
   paymentMode: string;
+  remainingPaymentMode?: string;
   depositRefundStatus: string;
   alterationNotes?: string;
   status: string;
@@ -62,6 +63,10 @@ const BookingSchema: Schema = new Schema({
     type: String, 
     enum: ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'], 
     default: 'UPI' 
+  },
+  remainingPaymentMode: {
+    type: String,
+    enum: ['CASH', 'UPI'],
   },
   depositRefundStatus: { 
     type: String, 

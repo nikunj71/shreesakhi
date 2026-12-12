@@ -122,7 +122,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
     dispatch(updateBookingPaymentApi({
       id: b._id,
       paymentStatus: 'CLEARED',
-      advanceAmount: b.finalTotal,
+      advanceAmount: hasAdvance ? b.advanceAmount : 0,
       paymentMode: nextPaymentMode,
       remainingPaymentMode: nextRemainingMode,
     }));
@@ -134,7 +134,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
         ? {
             ...prev,
             paymentStatus: 'CLEARED' as const,
-            advanceAmount: b.finalTotal,
+            advanceAmount: hasAdvance ? b.advanceAmount : 0,
             paymentMode: nextPaymentMode,
             remainingPaymentMode: nextRemainingMode,
           }

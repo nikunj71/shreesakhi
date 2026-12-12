@@ -237,7 +237,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
       updateBookingPaymentApi({
         id: b._id,
         paymentStatus: 'CLEARED',
-        advanceAmount: b.finalTotal,
+        advanceAmount: hasAdvance ? b.advanceAmount : 0,
         paymentMode: nextPaymentMode,
         remainingPaymentMode: nextRemainingMode,
       })
@@ -250,7 +250,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
         ? {
             ...prev,
             paymentStatus: 'CLEARED',
-            advanceAmount: b.finalTotal,
+            advanceAmount: hasAdvance ? b.advanceAmount : 0,
             paymentMode: nextPaymentMode,
             remainingPaymentMode: nextRemainingMode,
           }

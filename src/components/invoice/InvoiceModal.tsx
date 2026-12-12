@@ -324,10 +324,21 @@ export function InvoiceModal({ booking, choli, isOpen, onClose, onMarkPaymentCle
               {(booking.advanceAmount ?? 0) > 0 && booking.paymentStatus === 'PARTIAL' && (
                 <div className="pt-1 text-xs space-y-0.5">
                   <div className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                    Advance Paid: ₹{Number(booking.advanceAmount).toLocaleString('en-IN')}
+                    Advance Paid ({booking.paymentMode}): ₹{Number(booking.advanceAmount).toLocaleString('en-IN')}
                   </div>
                   <div className="text-sm font-bold text-amber-700 dark:text-amber-400">
                     Balance Due on Pickup: ₹{Math.max(0, booking.finalTotal - Number(booking.advanceAmount)).toLocaleString('en-IN')}
+                  </div>
+                </div>
+              )}
+
+              {(booking.advanceAmount ?? 0) > 0 && (booking.advanceAmount ?? 0) < booking.finalTotal && booking.paymentStatus === 'CLEARED' && (
+                <div className="pt-1 text-xs space-y-0.5">
+                  <div className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                    Advance Paid ({booking.paymentMode}): ₹{Number(booking.advanceAmount).toLocaleString('en-IN')}
+                  </div>
+                  <div className="text-emerald-700 dark:text-emerald-400 font-bold">
+                    Paid After ({booking.remainingPaymentMode || booking.paymentMode}): ₹{Math.max(0, booking.finalTotal - Number(booking.advanceAmount)).toLocaleString('en-IN')}
                   </div>
                 </div>
               )}

@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
+import Link from 'next/link';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { updateBookingStatusApi, updateBookingPaymentApi } from '@/store/bookingSlice';
 import { recordRentalEarnings } from '@/store/choliSlice';
 import { Booking, BookingStatus, PaymentMode } from '@/types';
 import { PaymentClearModal } from '@/components/booking/PaymentClearModal';
+import { LightboxModal } from '@/components/showroom/LightboxModal';
 import { getBookingEffectiveRent, getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { InvoiceModal } from '@/components/invoice/InvoiceModal';
 import {
@@ -71,6 +73,7 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
   const [selectedNotification, setSelectedNotification] = useState<BookingScheduleNotification | null>(null);
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
   const [bookingForPaymentClear, setBookingForPaymentClear] = useState<Booking | null>(null);
+  const [lightboxData, setLightboxData] = useState<{ images: string[]; title: string; sku: string } | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -528,7 +531,14 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
                   <img
                     src={b.choliImage || '/logo-cropped.png'}
                     alt={b.choliName}
-                    className="w-14 h-18 sm:w-16 sm:h-20 rounded-xl object-cover border border-[#EADFC9] dark:border-[#1A3E38] flex-shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const matched = cholis.find((c) => c._id === b.choliId || c.sku === b.choliSku);
+                      const imgs = matched?.images?.length ? matched.images : [b.choliImage || '/logo-cropped.png'];
+                      setLightboxData({ images: imgs, title: b.choliName, sku: b.choliSku });
+                    }}
+                    title="Click to zoom outfit photo"
+                    className="w-14 h-18 sm:w-16 sm:h-20 rounded-xl object-cover border border-[#EADFC9] dark:border-[#1A3E38] flex-shrink-0 cursor-pointer hover:opacity-90 hover:ring-2 hover:ring-[#DFBD76] transition-all"
                   />
 
                   <div className="space-y-1.5 min-w-0 flex-1">
@@ -730,7 +740,14 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
                   <img
                     src={liveBooking.choliImage || matchedCholi?.images?.[0] || '/logo-cropped.png'}
                     alt={liveBooking.choliName}
-                    className="w-16 h-20 sm:w-20 sm:h-24 rounded-xl object-cover border border-[#EADFC9] dark:border-[#1A3E38] flex-shrink-0"
+                    onClick={() => {
+                      const imgs = matchedCholi?.images?.length
+                        ? matchedCholi.images
+                        : [liveBooking.choliImage || '/logo-cropped.png'];
+                      setLightboxData({ images: imgs, title: liveBooking.choliName, sku: liveBooking.choliSku });
+                    }}
+                    title="Click to zoom outfit photo"
+                    className="w-16 h-20 sm:w-20 sm:h-24 rounded-xl object-cover border border-[#EADFC9] dark:border-[#1A3E38] flex-shrink-0 cursor-pointer hover:opacity-90 hover:ring-2 hover:ring-[#DFBD76] transition-all"
                   />
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -752,9 +769,12 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
                         <ArrowUpRight className="w-3 h-3" />
                       </a>
                     </div>
-                    <h4 className="font-serif font-bold text-base text-[#1C1917] dark:text-[#FAF6EC] truncate">
+                    <Link
+                      href={`/choli/${liveBooking.choliId}`}
+                      className="block font-serif font-bold text-base text-[#1C1917] dark:text-[#FAF6EC] hover:text-[#084C42] dark:hover:text-[#DFBD76] hover:underline truncate transition-colors"
+                    >
                       {liveBooking.choliName}
-                    </h4>
+                    </Link>
                     {matchedCholi && (
                       <p className="text-xs text-[#78716C] dark:text-[#9BB5AF]">
                         {matchedCholi.category} • {matchedCholi.color} • Size: {matchedCholi.blouseSize}
@@ -972,6 +992,15 @@ export function NotificationsPage({ onOpenInBookings }: NotificationsPageProps =
         isOpen={Boolean(selectedInvoiceBooking)}
         onClose={() => setSelectedInvoiceBooking(null)}
         onMarkPaymentCleared={handleMarkFullPaymentDone}
+      />
+
+      {/* Photo Lightbox Modal */}
+      <LightboxModal
+        isOpen={Boolean(lightboxData)}
+        onClose={() => setLightboxData(null)}
+        images={lightboxData?.images || []}
+        title={lightboxData?.title || ''}
+        sku={lightboxData?.sku || ''}
       />
     </div>
   );

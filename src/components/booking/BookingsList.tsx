@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
+import Link from 'next/link';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { 
   updateBookingPayment, 
@@ -14,6 +15,7 @@ import {
 import { recordRentalEarnings, reverseRentalEarnings, fetchCholis, updateCholiApi } from '@/store/choliSlice';
 import { Booking, BookingStatus, DepositRefundStatus, Choli, PaymentMode } from '@/types';
 import { PaymentClearModal, formatBookingPaymentModes } from '@/components/booking/PaymentClearModal';
+import { LightboxModal } from '@/components/showroom/LightboxModal';
 import { getBookingMonthKey, summarizeBookingsByMonth, getBookingEffectiveRent, getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { 
   ClipboardList, 
@@ -66,6 +68,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
   const [bookingToCancel, setBookingToCancel] = useState<{ bookingId: string; booking: any } | null>(null);
   const [bookingToDelete, setBookingToDelete] = useState<any>(null);
   const [bookingForPaymentClear, setBookingForPaymentClear] = useState<Booking | null>(null);
+  const [lightboxData, setLightboxData] = useState<{ images: string[]; title: string; sku: string } | null>(null);
 
   useEffect(() => {
     if (initialSearch) {
@@ -534,7 +537,13 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
                 <img
                   src={b.choliImage || 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?q=80&w=1000'}
                   alt={b.choliName}
-                  className="w-16 h-20 rounded-xl object-cover border border-[#EADFC9] dark:border-[#1A3E38] flex-shrink-0"
+                  onClick={() => {
+                    const matchedCholi = cholis.find((c) => c._id === b.choliId || c.sku === b.choliSku);
+                    const imgs = matchedCholi?.images?.length ? matchedCholi.images : [b.choliImage || 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?q=80&w=1000'];
+                    setLightboxData({ images: imgs, title: b.choliName, sku: b.choliSku });
+                  }}
+                  title="Click to zoom outfit photo"
+                  className="w-16 h-20 rounded-xl object-cover border border-[#EADFC9] dark:border-[#1A3E38] flex-shrink-0 cursor-pointer hover:opacity-90 hover:ring-2 hover:ring-[#DFBD76] transition-all"
                 />
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -549,7 +558,12 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
                   <p className="text-xs font-semibold text-[#DFBD76] flex items-center gap-1.5">
                     <span>{b.choliSku}</span>
                     <span>•</span>
-                    <span className="text-[#1C1917] dark:text-[#FAF6EC] font-normal">{b.choliName}</span>
+                    <Link
+                      href={`/choli/${b.choliId}`}
+                      className="text-[#1C1917] dark:text-[#FAF6EC] font-normal hover:text-[#084C42] dark:hover:text-[#DFBD76] hover:underline transition-colors"
+                    >
+                      {b.choliName}
+                    </Link>
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 text-xs text-[#78716C] dark:text-[#9CA3AF]">
@@ -772,6 +786,15 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
         isOpen={!!selectedInvoiceBooking}
         onClose={() => setSelectedInvoiceBooking(null)}
         onMarkPaymentCleared={handleClearPayment}
+      />
+
+      {/* Photo Lightbox Modal */}
+      <LightboxModal
+        isOpen={Boolean(lightboxData)}
+        onClose={() => setLightboxData(null)}
+        images={lightboxData?.images || []}
+        title={lightboxData?.title || ''}
+        sku={lightboxData?.sku || ''}
       />
 
       {/* Staff / Admin Update Choli Status Modal */}

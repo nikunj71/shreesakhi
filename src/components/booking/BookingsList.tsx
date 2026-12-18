@@ -81,9 +81,22 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
     }
   }, [initialSearch, onClearInitialSearch]);
 
-  const monthlySummaries = useMemo(
+  const allMonthlySummaries = useMemo(
     () => summarizeBookingsByMonth(bookings, cholis),
     [bookings, cholis]
+  );
+
+  const bookingsForMonthSummary = useMemo(() => {
+    return bookings.filter((b) => {
+      const matchesStatus = filterStatus === 'ALL' || b.status === filterStatus;
+      const matchesPayment = filterPayment === 'ALL' || b.paymentStatus === filterPayment;
+      return matchesStatus && matchesPayment;
+    });
+  }, [bookings, filterStatus, filterPayment]);
+
+  const monthlySummaries = useMemo(
+    () => summarizeBookingsByMonth(bookingsForMonthSummary, cholis),
+    [bookingsForMonthSummary, cholis]
   );
 
   const selectedMonthSummary = useMemo(
@@ -226,7 +239,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
             <BoutiqueAutocomplete
               options={[
                 { value: 'ALL', label: 'All Months', badge: `${bookings.length} total` },
-                ...monthlySummaries.map((m) => ({
+                ...allMonthlySummaries.map((m) => ({
                   value: m.monthKey,
                   label: m.label,
                   badge: `${m.activeOrdersCount} ord • ${m.uniqueCodesCount} codes`,

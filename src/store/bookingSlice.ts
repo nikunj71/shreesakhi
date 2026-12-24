@@ -122,6 +122,30 @@ export const updateBookingPaymentApi = createAsyncThunk(
   }
 );
 
+// Async thunk to update full booking details in MongoDB
+export const updateBookingApi = createAsyncThunk(
+  'bookings/updateBookingApi',
+  async (
+    payload: { id: string } & Partial<Omit<Booking, '_id'>>,
+    { rejectWithValue }
+  ) => {
+    try {
+      const res = await fetch('/api/bookings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update booking');
+      }
+      return data.data as Booking;
+    } catch (err: any) {
+      return rejectWithValue(err.message || 'Error updating booking');
+    }
+  }
+);
+
 // Async thunk to update deposit refund in MongoDB
 export const updateDepositRefundApi = createAsyncThunk(
   'bookings/updateDepositRefundApi',
@@ -271,6 +295,13 @@ export const bookingSlice = createSlice({
         }
       })
       .addCase(updateBookingPaymentApi.fulfilled, (state, action) => {
+        const idx = state.items.findIndex(b => b._id === action.payload._id || b.bookingNumber === action.payload.bookingNumber);
+        if (idx !== -1) {
+          state.items[idx] = action.payload;
+          saveStoredBookings(state.items);
+        }
+      })
+      .addCase(updateBookingApi.fulfilled, (state, action) => {
         const idx = state.items.findIndex(b => b._id === action.payload._id || b.bookingNumber === action.payload.bookingNumber);
         if (idx !== -1) {
           state.items[idx] = action.payload;

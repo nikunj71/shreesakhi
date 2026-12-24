@@ -660,6 +660,15 @@ export default function CholiDetailsPage({ params }: CholiPageProps) {
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit Choli</span>
                     </button>
+
+                    <Link
+                      href={`/choli/${choli._id}/orders`}
+                      className="py-1 px-3 rounded-xl border border-[#EADFC9] dark:border-[#1A3E38] bg-[#FAF8F5] dark:bg-[#041A17] hover:border-[#DFBD76] text-[#084C42] dark:text-[#DFBD76] font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                      title="View all orders for this choli"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5 text-[#DFBD76]" />
+                      <span>View Orders</span>
+                    </Link>
                   </div>
                 )}
               </div>

@@ -15,6 +15,7 @@ import {
 import { recordRentalEarnings, reverseRentalEarnings, fetchCholis, updateCholiApi } from '@/store/choliSlice';
 import { Booking, BookingStatus, DepositRefundStatus, Choli, PaymentMode } from '@/types';
 import { PaymentClearModal, formatBookingPaymentModes } from '@/components/booking/PaymentClearModal';
+import { EditBookingModal } from '@/components/booking/EditBookingModal';
 import { LightboxModal } from '@/components/showroom/LightboxModal';
 import { getBookingMonthKey, summarizeBookingsByMonth, getBookingEffectiveRent, getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { 
@@ -36,7 +37,8 @@ import {
   Tag,
   ChevronDown,
   ChevronUp,
-  X
+  X,
+  Edit3
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { InvoiceModal } from '@/components/invoice/InvoiceModal';
@@ -68,6 +70,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
   const [bookingToCancel, setBookingToCancel] = useState<{ bookingId: string; booking: any } | null>(null);
   const [bookingToDelete, setBookingToDelete] = useState<any>(null);
   const [bookingForPaymentClear, setBookingForPaymentClear] = useState<Booking | null>(null);
+  const [bookingToEdit, setBookingToEdit] = useState<Booking | null>(null);
   const [lightboxData, setLightboxData] = useState<{ images: string[]; title: string; sku: string } | null>(null);
 
   useEffect(() => {
@@ -732,6 +735,17 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
                   </div>
                 )}
 
+                {/* Edit Booking */}
+                <button
+                  type="button"
+                  onClick={() => setBookingToEdit(b)}
+                  className="py-1.5 px-2.5 rounded-xl text-xs font-semibold bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] hover:border-[#DFBD76] text-[#084C42] dark:text-[#DFBD76] shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+                  title="Edit Booking Details"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Edit</span>
+                </button>
+
                 {/* Choli Status (Cleaning / Alteration / Available) */}
                 <button
                   type="button"
@@ -784,6 +798,14 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
           ))}
         </div>
       )}
+
+      {/* Edit Booking Modal */}
+      <EditBookingModal
+        key={bookingToEdit?._id || 'edit-booking'}
+        booking={bookingToEdit}
+        isOpen={Boolean(bookingToEdit)}
+        onClose={() => setBookingToEdit(null)}
+      />
 
       {/* Payment Mode Prompt for Full Payment */}
       <PaymentClearModal

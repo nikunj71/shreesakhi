@@ -650,7 +650,7 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
                         </span>
                       </div>
 
-                      {b.paymentStatus === 'PARTIAL' && (
+                      {b.paymentStatus === 'PARTIAL' && b.status !== 'CANCELLED' && (
                         <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                           Adv: ₹{(b.advanceAmount ?? 0).toLocaleString('en-IN')} • Due: ₹{Math.max(0, b.finalTotal - (b.advanceAmount ?? 0)).toLocaleString('en-IN')}
                         </div>
@@ -659,7 +659,8 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
                   );
                 })()}
 
-                {/* Payment Status Pill / Action */}
+                {/* Payment Status Pill / Action (Hidden for Cancelled orders) */}
+                {b.status !== 'CANCELLED' && (
                 <div>
                   {b.paymentStatus === 'CLEARED' ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
@@ -703,21 +704,28 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
                     </div>
                   )}
                 </div>
+                )}
 
-                {/* Order Status Autocomplete */}
-                <div className="w-full sm:w-56">
-                  <BoutiqueAutocomplete
-                    value={b.status}
-                    onChange={(val) => handleStatusChange(b._id, val as BookingStatus)}
-                    options={[
-                      { value: 'CONFIRMED', label: 'CONFIRMED (Scheduled)', badge: 'Confirmed' },
-                      { value: 'PICKED_UP', label: 'PICKED UP (Customer)', badge: 'Active' },
-                      { value: 'RETURNED', label: 'RETURNED (Boutique)', badge: 'Returned' },
-                      { value: 'CANCELLED', label: 'CANCELLED', badge: 'Cancelled' },
-                    ]}
-                    placeholder="Order Status..."
-                  />
-                </div>
+                {/* Order Status Autocomplete (Hidden for Cancelled orders) */}
+                {b.status === 'CANCELLED' ? (
+                  <span className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300 border border-red-200 dark:border-red-900">
+                    CANCELLED
+                  </span>
+                ) : (
+                  <div className="w-full sm:w-56">
+                    <BoutiqueAutocomplete
+                      value={b.status}
+                      onChange={(val) => handleStatusChange(b._id, val as BookingStatus)}
+                      options={[
+                        { value: 'CONFIRMED', label: 'CONFIRMED (Scheduled)', badge: 'Confirmed' },
+                        { value: 'PICKED_UP', label: 'PICKED UP (Customer)', badge: 'Active' },
+                        { value: 'RETURNED', label: 'RETURNED (Boutique)', badge: 'Returned' },
+                        { value: 'CANCELLED', label: 'CANCELLED', badge: 'Cancelled' },
+                      ]}
+                      placeholder="Order Status..."
+                    />
+                  </div>
+                )}
 
                 {/* Deposit Refund Action Autocomplete */}
                 {b.status === 'RETURNED' && (
@@ -747,31 +755,35 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
                 </button>
 
                 {/* Choli Status (Cleaning / Alteration / Available) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const foundCholi = cholis.find((c) => c._id === b.choliId || c.sku === b.choliSku);
-                    if (foundCholi) {
-                      setStatusCholi(foundCholi);
-                    } else {
-                      toast.error(`Outfit ${b.choliSku} not found in inventory.`);
-                    }
-                  }}
-                  className="py-1.5 px-2.5 rounded-xl text-xs font-semibold bg-[#FAF8F5] dark:bg-[#041A17] border border-[#DFBD76]/60 hover:bg-[#DFBD76]/20 text-[#084C42] dark:text-[#DFBD76] shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
-                  title="Update Choli Status (Laundry, Alteration, Available, etc.)"
-                >
-                  <Shirt className="w-3.5 h-3.5 text-[#DFBD76]" />
-                  <span className="hidden sm:inline">Choli Status</span>
-                </button>
+                {b.status !== 'CANCELLED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const foundCholi = cholis.find((c) => c._id === b.choliId || c.sku === b.choliSku);
+                      if (foundCholi) {
+                        setStatusCholi(foundCholi);
+                      } else {
+                        toast.error(`Outfit ${b.choliSku} not found in inventory.`);
+                      }
+                    }}
+                    className="py-1.5 px-2.5 rounded-xl text-xs font-semibold bg-[#FAF8F5] dark:bg-[#041A17] border border-[#DFBD76]/60 hover:bg-[#DFBD76]/20 text-[#084C42] dark:text-[#DFBD76] shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+                    title="Update Choli Status (Laundry, Alteration, Available, etc.)"
+                  >
+                    <Shirt className="w-3.5 h-3.5 text-[#DFBD76]" />
+                    <span className="hidden sm:inline">Choli Status</span>
+                  </button>
+                )}
 
                 {/* WhatsApp Tax Invoice */}
-                <button
-                  onClick={() => handleWhatsApp(b)}
-                  className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 transition-all flex items-center gap-1 active:scale-95"
-                  title="Send Official WhatsApp Tax Invoice to Customer"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                </button>
+                {b.status !== 'CANCELLED' && (
+                  <button
+                    onClick={() => handleWhatsApp(b)}
+                    className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 transition-all flex items-center gap-1 active:scale-95"
+                    title="Send Official WhatsApp Tax Invoice to Customer"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </button>
+                )}
 
                 {/* View / Print Tax Invoice */}
                 <button

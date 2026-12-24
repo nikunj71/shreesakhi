@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppDispatch } from '@/store/hooks';
 import { updateBookingApi } from '@/store/bookingSlice';
-import { Booking, PaymentMode } from '@/types';
+import { Booking, BookingStatus, PaymentMode } from '@/types';
 import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import { BoutiqueAutocomplete } from '@/components/common/BoutiqueAutocomplete';
 import dayjs, { Dayjs } from 'dayjs';
@@ -32,6 +32,7 @@ export function EditBookingModal({ booking, isOpen, onClose }: EditBookingModalP
   const [discount, setDiscount] = useState<number>(Number(booking?.discount || 0));
   const [advanceAmount, setAdvanceAmount] = useState<number>(Number(booking?.advanceAmount || 0));
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(booking?.paymentMode === 'CASH' ? 'CASH' : 'UPI');
+  const [status, setStatus] = useState<BookingStatus>(booking?.status || 'CONFIRMED');
   const [alterationNotes, setAlterationNotes] = useState(booking?.alterationNotes || '');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -86,6 +87,7 @@ export function EditBookingModal({ booking, isOpen, onClose }: EditBookingModalP
           advanceAmount: Number(advanceAmount || 0),
           finalTotal,
           paymentMode,
+          status,
           alterationNotes: alterationNotes.trim() || undefined,
         })
       ).unwrap();
@@ -310,7 +312,19 @@ export function EditBookingModal({ booking, isOpen, onClose }: EditBookingModalP
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <BoutiqueAutocomplete
+                label="Order Status"
+                value={status}
+                onChange={(val) => setStatus(val as BookingStatus)}
+                options={[
+                  { value: 'CONFIRMED', label: 'CONFIRMED' },
+                  { value: 'PICKED_UP', label: 'PICKED UP' },
+                  { value: 'RETURNED', label: 'RETURNED' },
+                  { value: 'CANCELLED', label: 'CANCELLED' },
+                ]}
+              />
+
               <BoutiqueAutocomplete
                 label="Payment Mode"
                 value={paymentMode}

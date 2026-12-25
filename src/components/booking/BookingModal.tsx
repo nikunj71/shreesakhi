@@ -57,6 +57,11 @@ export function BookingModal() {
   const [alterationNotes, setAlterationNotes] = useState('');
   const [dateConflictWarning, setDateConflictWarning] = useState<string | null>(null);
   const [createdBookingForInvoice, setCreatedBookingForInvoice] = useState<Booking | null>(null);
+  const [savedCustomers, setSavedCustomers] = useState<
+    Array<{ _id: string; name: string; phone: string; alternatePhone?: string; address?: string; idProofNumber?: string }>
+  >([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [isUpdatingPhone, setIsUpdatingPhone] = useState(false);
 
   const resetBookingForm = () => {
     setSelectedCholiIds([]);
@@ -74,6 +79,7 @@ export function BookingModal() {
     setPaymentMode('UPI');
     setAlterationNotes('');
     setDateConflictWarning(null);
+    setSelectedCustomerId(null);
   };
 
   const handleClose = () => {
@@ -107,6 +113,19 @@ export function BookingModal() {
     if (!isBookingModalOpen) {
       resetBookingForm();
     }
+  }, [isBookingModalOpen]);
+
+  // Fetch saved customers from MongoDB when modal opens
+  useEffect(() => {
+    if (!isBookingModalOpen) return;
+    fetch('/api/customers')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.data)) {
+          setSavedCustomers(data.data);
+        }
+      })
+      .catch(() => {});
   }, [isBookingModalOpen]);
 
   // Sync selected cholis and reset custom deposit when modal opens
@@ -346,6 +365,19 @@ export function BookingModal() {
     }
 
     const firstBooking = createdBookings[0];
+
+    // Save/upsert customer in DB for future bookings
+    fetch('/api/customers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        _id: selectedCustomerId || undefined,
+        name: customerName.trim(),
+        phone: customerPhone.trim(),
+        address: customerAddress.trim(),
+        idProofNumber: idProof.trim(),
+      }),
+    }).catch(() => {});
 
     if (firstBooking) {
       void logActivityAndNotify({
@@ -637,23 +669,93 @@ export function BookingModal() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="Full Customer Name *"
-                required
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="py-2.5 px-3.5 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] text-[#1C1917] dark:text-[#FAF6EC] focus:outline-none focus:border-[#C5A059]"
-              />
+              <div>
+                <BoutiqueAutocomplete
+                  value={customerName}
+                  onChange={(val) => {
+                    const matched = savedCustomers.find(
+                      (c) => c.name.toLowerCase() === String(val || '').trim().toLowerCase()
+                    );
+                    setCustomerName(String(val || ''));
+                    if (matched) {
+                      setSelectedCustomerId(matched._id);
+                      setCustomerPhone(matched.phone || '');
+                      if (matched.address) setCustomerAddress(matched.address);
+                      if (matched.idProofNumber) setIdProof(matched.idProofNumber);
+                    } else {
+                      setSelectedCustomerId(null);
+                    }
+                  }}
+                  options={savedCustomers.map((c) => ({
+                    value: c.name,
+                    label: c.name,
+                    sublabel: c.phone,
+                  }))}
+                  placeholder="Full Customer Name *"
+                  freeSolo={true}
+                  disableClearable={false}
+                />
+              </div>
 
-              <input
-                type="tel"
-                placeholder="WhatsApp Phone Number *"
-                required
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                className="py-2.5 px-3.5 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] text-[#1C1917] dark:text-[#FAF6EC] focus:outline-none focus:border-[#C5A059]"
-              />
+              <div className="space-y-1.5">
+                <input
+                  type="tel"
+                  placeholder="WhatsApp Phone Number *"
+                  required
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  className="w-full py-2.5 px-3.5 rounded-xl bg-[#FAF8F5] dark:bg-[#041A17] border border-[#EADFC9] dark:border-[#1A3E38] text-[#1C1917] dark:text-[#FAF6EC] focus:outline-none focus:border-[#C5A059]"
+                />
+                {(() => {
+                  const matchedCustomer = selectedCustomerId
+                    ? savedCustomers.find((c) => c._id === selectedCustomerId)
+                    : null;
+                  if (
+                    !matchedCustomer ||
+                    !customerPhone.trim() ||
+                    matchedCustomer.phone === customerPhone.trim()
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <button
+                      type="button"
+                      disabled={isUpdatingPhone}
+                      onClick={async () => {
+                        setIsUpdatingPhone(true);
+                        try {
+                          const res = await fetch('/api/customers', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              id: matchedCustomer._id,
+                              phone: customerPhone.trim(),
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok || !data.success) {
+                            throw new Error(data.error || 'Failed to update phone');
+                          }
+                          setSavedCustomers((prev) =>
+                            prev.map((c) =>
+                              c._id === matchedCustomer._id ? { ...c, phone: customerPhone.trim() } : c
+                            )
+                          );
+                          toast.success(`Updated saved phone for ${matchedCustomer.name}!`);
+                        } catch (err: unknown) {
+                          const msg = err instanceof Error ? err.message : 'Failed to update phone';
+                          toast.error(msg);
+                        } finally {
+                          setIsUpdatingPhone(false);
+                        }
+                      }}
+                      className="text-[11px] font-bold text-[#084C42] dark:text-[#DFBD76] underline hover:opacity-80 cursor-pointer disabled:opacity-50"
+                    >
+                      {isUpdatingPhone ? 'Updating phone...' : `Update saved phone (${matchedCustomer.phone} → ${customerPhone.trim()})`}
+                    </button>
+                  );
+                })()}
+              </div>
 
               <input
                 type="text"

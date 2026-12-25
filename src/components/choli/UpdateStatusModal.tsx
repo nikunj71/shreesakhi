@@ -17,6 +17,7 @@ import {
   Shirt
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { logActivityAndNotify } from '@/lib/activityLogger';
 
 interface UpdateStatusModalProps {
   choli: Choli | null;
@@ -149,6 +150,20 @@ export function UpdateStatusModal({ choli, isOpen, onClose, onStatusUpdated }: U
       toast.success(
         `Choli ${choli.sku} updated to "${newOption?.badge || selectedStatus}" successfully!`
       );
+
+      void logActivityAndNotify({
+        actionType: 'CHOLI_STATUS_CHANGED',
+        title: `Choli Status • ${newOption?.badge || selectedStatus}`,
+        description: `Status changed from ${currentOption.badge} to ${newOption?.badge || selectedStatus}`,
+        choliId: choli._id,
+        choliSku: choli.sku,
+        choliName: choli.name,
+        choliImage: choli.images?.[0],
+        choliCategory: choli.category,
+        previousValue: currentOption.badge,
+        newValue: newOption?.badge || selectedStatus,
+        performedBy: currentUser?.name || 'Staff',
+      });
 
       if (onStatusUpdated) {
         onStatusUpdated(resultAction);

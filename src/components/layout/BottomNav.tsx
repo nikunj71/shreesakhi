@@ -17,8 +17,8 @@ import {
 import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 
 interface BottomNavProps {
-  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications';
-  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications') => void;
+  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications' | 'logs';
+  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications' | 'logs') => void;
   onOpenAddModal: () => void;
 }
 

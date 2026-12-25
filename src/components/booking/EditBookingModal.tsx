@@ -10,6 +10,7 @@ import { BoutiqueAutocomplete } from '@/components/common/BoutiqueAutocomplete';
 import dayjs, { Dayjs } from 'dayjs';
 import { X, Save, User, Calendar, IndianRupee, Scissors } from 'lucide-react';
 import { toast } from 'sonner';
+import { logActivityAndNotify } from '@/lib/activityLogger';
 
 interface EditBookingModalProps {
   booking: Booking | null;
@@ -93,6 +94,21 @@ export function EditBookingModal({ booking, isOpen, onClose }: EditBookingModalP
       ).unwrap();
 
       toast.success(`Booking ${booking.bookingNumber} updated!`);
+      void logActivityAndNotify({
+        actionType: 'BOOKING_UPDATED',
+        title: `Booking Updated • ${booking.bookingNumber}`,
+        description: `Updated booking details (Pickup: ${pickupDate}, Return: ${returnDate}, Total: ₹${finalTotal.toLocaleString('en-IN')})`,
+        choliId: booking.choliId,
+        choliSku: booking.choliSku,
+        choliName: booking.choliName,
+        choliImage: booking.choliImage,
+        bookingId: booking._id,
+        bookingNumber: booking.bookingNumber,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        previousValue: booking.status,
+        newValue: status,
+      });
       onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update booking';

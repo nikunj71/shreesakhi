@@ -17,6 +17,7 @@ import { Booking, BookingStatus, DepositRefundStatus, Choli, PaymentMode } from 
 import { PaymentClearModal, formatBookingPaymentModes } from '@/components/booking/PaymentClearModal';
 import { EditBookingModal } from '@/components/booking/EditBookingModal';
 import { LightboxModal } from '@/components/showroom/LightboxModal';
+import { logActivityAndNotify } from '@/lib/activityLogger';
 import { getBookingMonthKey, summarizeBookingsByMonth, getBookingEffectiveRent, getBookingCollectedRent } from '@/lib/bookingAnalytics';
 import { 
   ClipboardList, 
@@ -160,6 +161,22 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
         : prev
     );
     setBookingForPaymentClear(null);
+    void logActivityAndNotify({
+      actionType: 'PAYMENT_CLEARED',
+      title: `Payment Cleared • ${b.bookingNumber}`,
+      description: `Full payment marked via ${selectedMode}`,
+      choliId: b.choliId,
+      choliSku: b.choliSku,
+      choliName: b.choliName,
+      choliImage: b.choliImage,
+      bookingId: b._id,
+      bookingNumber: b.bookingNumber,
+      customerName: b.customer?.name,
+      customerPhone: b.customer?.phone,
+      previousValue: b.paymentStatus,
+      newValue: `CLEARED (${selectedMode})`,
+      performedBy: currentUser?.name || 'Staff',
+    });
     toast.success(`Full payment (${selectedMode}) marked as done for order #${b.bookingNumber}!`, {
       description: remainingRentToAdd > 0
         ? `₹${remainingRentToAdd.toLocaleString('en-IN')} remaining rental fee was deducted from the outfit's capital costing.`
@@ -178,6 +195,25 @@ export function BookingsList({ initialSearch, onClearInitialSearch }: BookingsLi
     const returnDate = status === 'RETURNED' ? new Date().toISOString().split('T')[0] : undefined;
     dispatch(updateBookingStatusApi({ id: bookingId, status, returnDate }));
     toast.success(`Booking status updated to ${status}`);
+
+    if (target) {
+      void logActivityAndNotify({
+        actionType: 'BOOKING_STATUS_CHANGED',
+        title: `Order ${status.replace('_', ' ')} • ${target.bookingNumber}`,
+        description: `Booking status changed from ${target.status} to ${status}`,
+        choliId: target.choliId,
+        choliSku: target.choliSku,
+        choliName: target.choliName,
+        choliImage: target.choliImage,
+        bookingId: target._id,
+        bookingNumber: target.bookingNumber,
+        customerName: target.customer?.name,
+        customerPhone: target.customer?.phone,
+        previousValue: target.status,
+        newValue: status,
+        performedBy: currentUser?.name || 'Staff',
+      });
+    }
 
     if (status === 'CONFIRMED' && target) {
       toast.success(`Booking ${target.bookingNumber} confirmed for ${target.customer.name}.`);

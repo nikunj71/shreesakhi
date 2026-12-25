@@ -22,14 +22,15 @@ import {
   ShieldCheck,
   Database,
   Bell,
-  Trash2
+  Trash2,
+  History
 } from 'lucide-react';
 import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 import { toast } from 'sonner';
 
 interface AdminSidebarProps {
-  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications';
-  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications') => void;
+  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications' | 'logs';
+  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications' | 'logs') => void;
   onOpenAddModal: () => void;
   onOpenBackupModal?: () => void;
   onOpenClearDbModal?: () => void;
@@ -107,6 +108,12 @@ export function AdminSidebar({
       label: 'ROI & Analytics',
       sublabel: 'Capital Recovery',
       icon: BarChart3,
+    },
+    {
+      id: 'logs' as const,
+      label: 'Activity Logs',
+      sublabel: 'Choli & Booking History',
+      icon: History,
     },
   ];
 

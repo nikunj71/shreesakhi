@@ -119,13 +119,18 @@ export async function requestMobileNotificationPermission(): Promise<Notificatio
 
 function showViaWindowNotification(
   title: string,
-  options: NotificationOptions
+  options: NotificationOptions,
+  targetUrl: string
 ): boolean {
   const notification = new Notification(title, options);
   notification.onclick = () => {
     if (typeof window !== 'undefined') {
       window.focus();
-      window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_EVENT));
+      if (targetUrl.startsWith('/choli/')) {
+        window.location.href = targetUrl;
+      } else {
+        window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_EVENT, { detail: { url: targetUrl } }));
+      }
     }
     notification.close();
   };
@@ -152,7 +157,8 @@ async function showViaServiceWorker(
 export async function showNativeNotification(
   title: string,
   body: string,
-  tag: string
+  tag: string,
+  targetUrl: string = '/?tab=notifications'
 ): Promise<boolean> {
   if (!isSystemNotificationSupported() || Notification.permission !== 'granted') {
     return false;
@@ -164,7 +170,7 @@ export async function showNativeNotification(
     icon: '/logo-crest.png',
     badge: '/logo-crest.png',
     tag,
-    data: { url: '/?tab=notifications' },
+    data: { url: targetUrl },
   };
 
   try {
@@ -172,11 +178,11 @@ export async function showNativeNotification(
       if (await showViaServiceWorker(title, options)) {
         return true;
       }
-      return showViaWindowNotification(title, options);
+      return showViaWindowNotification(title, options, targetUrl);
     }
 
     try {
-      return showViaWindowNotification(title, options);
+      return showViaWindowNotification(title, options, targetUrl);
     } catch {
       return await showViaServiceWorker(title, options);
     }

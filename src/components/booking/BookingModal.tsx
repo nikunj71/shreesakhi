@@ -29,6 +29,7 @@ import { InvoiceModal } from '@/components/invoice/InvoiceModal';
 import { BoutiqueAutocomplete } from '@/components/common/BoutiqueAutocomplete';
 import { BoutiqueDatePicker } from '@/components/common/BoutiqueDatePicker';
 import dayjs, { Dayjs } from 'dayjs';
+import { logActivityAndNotify } from '@/lib/activityLogger';
 
 export function BookingModal() {
   const dispatch = useAppDispatch();
@@ -345,6 +346,24 @@ export function BookingModal() {
     }
 
     const firstBooking = createdBookings[0];
+
+    if (firstBooking) {
+      void logActivityAndNotify({
+        actionType: 'BOOKING_CREATED',
+        title: `New Booking • ${firstBooking.bookingNumber}`,
+        description: `${selectedCholis.length} outfit(s) booked from ${pickupDate} to ${returnDate}`,
+        choliId: firstBooking.choliId,
+        choliSku: firstBooking.choliSku,
+        choliName: firstBooking.choliName,
+        choliImage: firstBooking.choliImage,
+        bookingId: firstBooking._id,
+        bookingNumber: firstBooking.bookingNumber,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        newValue: 'CONFIRMED',
+        performedBy: currentUser?.name || firstBooking.bookedBy || 'Staff',
+      });
+    }
 
     const advanceMsg = totalAdvance > 0 && totalAdvance < finalTotal
       ? ` • Advance Received: ₹${totalAdvance.toLocaleString('en-IN')} (Balance Due on Pickup: ₹${(finalTotal - totalAdvance).toLocaleString('en-IN')})`

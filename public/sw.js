@@ -15,7 +15,7 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus();
-          client.postMessage({ type: 'OPEN_NOTIFICATIONS_TAB' });
+          client.postMessage({ type: 'OPEN_URL', url: targetUrl });
           return;
         }
       }

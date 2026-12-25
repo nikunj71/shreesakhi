@@ -40,8 +40,8 @@ import { buildScheduleNotifications } from '@/lib/bookingNotifications';
 import { toast } from 'sonner';
 
 interface NavbarProps {
-  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications';
-  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications') => void;
+  activeTab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications' | 'logs';
+  setActiveTab: (tab: 'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications' | 'logs') => void;
   onOpenAddModal: () => void;
   onOpenBackupModal?: () => void;
 }

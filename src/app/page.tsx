@@ -16,6 +16,7 @@ import { BookingCalendar } from '@/components/calendar/BookingCalendar';
 import { BookingsList } from '@/components/booking/BookingsList';
 import { AnalyticsDashboard } from '@/components/admin/AnalyticsDashboard';
 import { NotificationsPage } from '@/components/notifications/NotificationsPage';
+import { ActivityLogsPage } from '@/components/logs/ActivityLogsPage';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { AddCholiModal } from '@/components/admin/AddCholiModal';
 import { ExcelBackupModal } from '@/components/admin/ExcelBackupModal';
@@ -33,7 +34,7 @@ import { toast } from 'sonner';
 
 export default function Home() {
   const dispatch = useAppDispatch();
-  const [activeTab, setActiveTab] = useState<'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications'>('showroom');
+  const [activeTab, setActiveTab] = useState<'showroom' | 'calendar' | 'analytics' | 'bookings' | 'inventory' | 'notifications' | 'logs'>('showroom');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [calendarTargetCholi, setCalendarTargetCholi] = useState<string | null>(null);
@@ -74,17 +75,42 @@ export default function Home() {
     if (!currentUser) return;
     registerNotificationServiceWorker();
 
-    if (typeof window !== 'undefined' && window.location.search.includes('tab=notifications')) {
-      setActiveTab('notifications');
+    const applyDeepLinkUrl = (rawUrl: string) => {
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        const tabParam = parsed.searchParams.get('tab');
+        const bookingParam = parsed.searchParams.get('booking');
+        if (bookingParam) {
+          setBookingSearchTarget(bookingParam);
+          setActiveTab('bookings');
+          return;
+        }
+        if (tabParam === 'notifications') setActiveTab('notifications');
+        else if (tabParam === 'bookings') setActiveTab('bookings');
+        else if (tabParam === 'logs') setActiveTab('logs');
+      } catch {
+        // ignore invalid URLs
+      }
+    };
+
+    if (typeof window !== 'undefined' && window.location.search) {
+      applyDeepLinkUrl(window.location.href);
     }
 
     const handleSwMessage = (event: MessageEvent) => {
       if (event.data?.type === 'OPEN_NOTIFICATIONS_TAB') {
         setActiveTab('notifications');
+      } else if (event.data?.type === 'OPEN_URL' && typeof event.data?.url === 'string') {
+        applyDeepLinkUrl(event.data.url);
       }
     };
-    const handleOpenNotificationsEvent = () => {
-      setActiveTab('notifications');
+    const handleOpenNotificationsEvent = (event: Event) => {
+      const detailUrl = (event as CustomEvent<{ url?: string }>)?.detail?.url;
+      if (detailUrl) {
+        applyDeepLinkUrl(detailUrl);
+      } else {
+        setActiveTab('notifications');
+      }
     };
     navigator.serviceWorker?.addEventListener('message', handleSwMessage);
     window.addEventListener(OPEN_NOTIFICATIONS_EVENT, handleOpenNotificationsEvent);
@@ -212,6 +238,7 @@ export default function Home() {
                 {activeTab === 'bookings' && '📑 Customer Booking & Order Register'}
                 {activeTab === 'notifications' && '🔔 Daily Pickup & Return Notifications'}
                 {activeTab === 'analytics' && '📊 Financial ROI & Cost Recovery Analytics'}
+                {activeTab === 'logs' && '📜 Choli & Booking Activity Logs'}
               </span>
             </div>
 
@@ -360,6 +387,10 @@ export default function Home() {
             {activeTab === 'analytics' && (
               <AnalyticsDashboard />
             )}
+
+            {activeTab === 'logs' && (
+              <ActivityLogsPage onOpenInBookings={handleOpenBookingFromNotification} />
+            )}
           </main>
 
           {/* Luxury Admin Footer (Desktop only) */}
@@ -468,6 +499,8 @@ export default function Home() {
           <NotificationsPage onOpenInBookings={handleOpenBookingFromNotification} />
         ) : activeTab === 'analytics' ? (
           <AnalyticsDashboard />
+        ) : activeTab === 'logs' ? (
+          <ActivityLogsPage onOpenInBookings={handleOpenBookingFromNotification} />
         ) : (
           <ShowroomGallery 
             onCheckCalendar={handleCheckCalendar} 

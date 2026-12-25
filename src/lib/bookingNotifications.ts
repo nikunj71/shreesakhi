@@ -139,11 +139,9 @@ export function buildScheduleNotifications(
       });
     }
 
-    // 2. Return Notifications (for PICKED_UP outfits, or CONFIRMED outfits with upcoming return date)
-    if (b.returnExpectedDate && (b.status === 'PICKED_UP' || b.status === 'CONFIRMED')) {
+    // 2. Return Notifications (strictly for PICKED_UP outfits awaiting return)
+    if (b.returnExpectedDate && b.status === 'PICKED_UP') {
       const dayDiff = diffCalendarDays(referenceDateStr, b.returnExpectedDate);
-      // Only treat as overdue return if the outfit was actually picked up
-      if (b.status === 'CONFIRMED' && dayDiff < 0) return;
 
       const urgency = getUrgencyFromDiff(dayDiff);
       const readableReturn = formatReadableDate(b.returnExpectedDate);

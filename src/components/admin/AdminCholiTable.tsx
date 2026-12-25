@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { deleteCholi, deleteCholiApi } from '@/store/choliSlice';
 import { openBookingModal } from '@/store/bookingSlice';
@@ -1265,15 +1266,14 @@ export function AdminCholiTable({ onCheckCalendar, onOpenAddModal, onOpenBackupM
                         >
                           <InstagramIcon sx={{ fontSize: 14 }} />
                         </a>
-                        <a
+                        <Link
                           href={`/choli/${c._id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2 rounded-xl bg-white dark:bg-[#0A2E28] border border-[#EADFC9] dark:border-[#1A3E38] text-[#78716C] hover:text-[#084C42] dark:hover:text-[#DFBD76] transition-all shadow-sm"
-                          title="Open Public Showcase Page"
+                          className="py-1.5 px-2.5 rounded-xl bg-white dark:bg-[#0A2E28] border border-[#EADFC9] dark:border-[#1A3E38] text-[#084C42] dark:text-[#DFBD76] hover:border-[#DFBD76] transition-all shadow-sm flex items-center gap-1 text-xs font-bold"
+                          title="View Choli Details"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
+                          <span>Details</span>
+                        </Link>
                       </div>
 
                       {/* Right Actions: Book + Delete */}
